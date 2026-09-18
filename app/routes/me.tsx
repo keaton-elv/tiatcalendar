@@ -62,7 +62,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "that doesn't look like an email" };
       const existing = await db().prepare("SELECT id FROM users WHERE email = ?1").bind(email).first();
       if (existing) return { error: "already on the list!" };
-      await createUser({ email, name: String(form.get("name") ?? "").trim() || null, role: form.get("role") === "admin" ? "admin" : "staff" });
+      await createUser({ email, role: form.get("role") === "admin" ? "admin" : "staff" });
       return { ok: `added ${email} <3` };
     }
     case "set_role": {
@@ -147,19 +147,34 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
       <section>
         <SectionTitle>phone calendar</SectionTitle>
-        <p className="mb-2 text-muted">sync with google/apple calendar</p>
-        <div className="flex flex-col gap-2">
-          <a href={icsUrl.replace(/^https?:/, "webcal:")} className="rounded-md border border-ink px-3 py-2 text-center text-lg font-semibold hover:bg-ink hover:text-paper">
-            subscribe to my shifts
-          </a>
-          <a href={icsAllUrl.replace(/^https?:/, "webcal:")} className="rounded-md border border-faint px-3 py-2 text-center text-lg font-semibold text-muted hover:border-ink hover:text-ink">
-            subscribe to everyone's shifts
-          </a>
+        <p className="mb-3 text-muted">sync with apple or google calendar. subscribe once and it stays up to date.</p>
+        <div className="flex flex-col gap-3">
+          {[
+            { label: "my shifts", url: icsUrl },
+            { label: "everyone's shifts", url: icsAllUrl },
+          ].map((feed) => (
+            <div key={feed.label} className="card flex items-center justify-between gap-3 px-4 py-3">
+              <span className="text-xl">{feed.label}</span>
+              <span className="flex shrink-0 gap-2">
+                <a href={feed.url.replace(/^https?:/, "webcal:")} className="rounded-md border border-ink px-3 py-1 font-semibold hover:bg-ink hover:text-paper">
+                  apple
+                </a>
+                <a
+                  href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feed.url)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-md border border-ink px-3 py-1 font-semibold hover:bg-ink hover:text-paper"
+                >
+                  google
+                </a>
+              </span>
+            </div>
+          ))}
           <details className="text-sm text-muted">
-            <summary className="cursor-pointer">feed urls, for google calendar on the web</summary>
+            <summary className="cursor-pointer">feed urls, if you'd rather paste them</summary>
             <code className="mt-1 block break-all">{icsUrl}</code>
             <code className="mt-1 block break-all">{icsAllUrl}</code>
-            <p className="mt-1">google calendar → other calendars → from url. keep these private, they're your keys!</p>
+            <p className="mt-1">keep these private, they're your keys! google checks feeds a few times a day, apple more often.</p>
           </details>
         </div>
       </section>
@@ -217,17 +232,13 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
             <Field label="google email">
               <input type="email" name="email" required placeholder="name@gmail.com" />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="name (optional)">
-                <input name="name" />
-              </Field>
-              <Field label="role">
-                <select name="role" defaultValue="staff">
-                  <option value="staff">staff</option>
-                  <option value="admin">admin</option>
-                </select>
-              </Field>
-            </div>
+            <Field label="role">
+              <select name="role" defaultValue="staff">
+                <option value="staff">staff</option>
+                <option value="admin">admin</option>
+              </select>
+            </Field>
+            <p className="text-sm text-muted">they pick their own name after signing in</p>
             <Button type="submit" disabled={busy}>
               add
             </Button>

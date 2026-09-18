@@ -22,12 +22,6 @@
 			// Replace with the id printed by `wrangler d1 create tiat-staff`
 			"database_id": "0ec1259f-6707-4e15-80e8-f2076be4aa3b",
 			"migrations_dir": "migrations"
-		},
-		{
-			"binding": "tiat_staff",
-			"database_name": "tiat-staff",
-			"database_id": "0ec1259f-6707-4e15-80e8-f2076be4aa3b",
-			"remote": true
 		}
 	],
 	"triggers": {

@@ -5,7 +5,7 @@ Who is opening, who is working, what still needs someone. A small shift board fo
 [Luma calendar](https://luma.com/tiat), lets staff sign up for slots, and publishes
 everyone's shifts as a calendar feed you can subscribe to on your phone.
 
-- Sign in with Google, restricted to an allowlist admins manage in the app.
+- Sign in with Google, restricted to an allowlist admins manage in the app. People pick their own display name.
 - Luma events sync every 10 minutes (no Luma API key needed, it reads the public ICS feed).
 - Every event needs at least one person. Admins can raise the number.
 - Anyone can add events that are not on Luma (installs, private viewings, cleanup days).
