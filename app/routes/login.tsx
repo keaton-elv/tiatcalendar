@@ -21,7 +21,7 @@ export function loader({ request, context }: Route.LoaderArgs) {
 }
 
 const errors: Record<string, string> = {
-  "not-allowed": "that google account isn't on the team list yet. ask ash to add it!",
+  "not-allowed": "that account isn't on the list yet! ask ash to add it!!",
   state: "sign-in got interrupted, try again?",
   google: "google sign-in failed, try again?",
 };
