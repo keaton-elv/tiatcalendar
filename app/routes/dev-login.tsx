@@ -54,7 +54,7 @@ export default function DevLogin({ loaderData }: Route.ComponentProps) {
             <option value="staff">Staff</option>
           </select>
         </Field>
-        <Button type="submit">Sign in</Button>
+        <Button type="submit">sign in</Button>
       </Form>
     </main>
   );

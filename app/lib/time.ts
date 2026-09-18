@@ -79,6 +79,11 @@ export function fmtDateTime(iso: string): string {
   return `${fmtDayHeading(dayKey(iso))}, ${fmtTime(iso)}`;
 }
 
+/** ISO shifted by a number of minutes. */
+export function shiftIso(iso: string, minutes: number): string {
+  return new Date(Date.parse(iso) + minutes * 60_000).toISOString();
+}
+
 export function addDays(d: Date, days: number): Date {
   return new Date(d.getTime() + days * 86_400_000);
 }

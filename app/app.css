@@ -80,17 +80,26 @@ textarea:focus {
 
 /* the scrolling banner, like the one on tiat.place */
 @keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }
 .marquee {
   overflow: hidden;
   white-space: nowrap;
 }
+/* two identical halves side by side; sliding by exactly one half loops seamlessly */
 .marquee-track {
-  display: inline-block;
-  padding-left: 0;
+  display: flex;
+  width: max-content;
+  will-change: transform;
   animation: marquee 40s linear infinite;
+}
+.marquee-half {
+  display: flex;
+  flex-shrink: 0;
+}
+.marquee-item {
+  padding-right: 3rem;
 }
 .marquee:hover .marquee-track {
   animation-play-state: paused;

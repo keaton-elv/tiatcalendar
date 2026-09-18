@@ -39,11 +39,11 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="marquee border-b border-line bg-yellow py-1.5 text-lg" aria-hidden="true">
-        <div className="marquee-track">
+        <div className="marquee-track" style={{ animationDuration: `${Math.max(20, ticker.length * 10)}s` }}>
           {[0, 1].map((rep) => (
-            <span key={rep}>
+            <div key={rep} className="marquee-half">
               {ticker.map((g, i) => (
-                <span key={`${rep}-${i}`} className="mx-6">
+                <span key={`${rep}-${i}`} className="marquee-item">
                   {gaps.length ? <span className="font-semibold">needs someone:</span> : null}{" "}
                   {g.id ? (
                     <Link to={`/events/${g.id}`} className="underline">
@@ -54,7 +54,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
                   )}
                 </span>
               ))}
-            </span>
+            </div>
           ))}
         </div>
       </div>
@@ -77,13 +77,13 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper">
         <div className="mx-auto flex max-w-md">
           <NavLink to="/" end className={item}>
-            <span className={pathname === "/" && !needs ? "hl font-semibold" : ""}>week</span>
+            <span className={pathname === "/" && !needs ? "font-semibold" : ""}>week</span>
           </NavLink>
           <Link to="/?needs=1" className={item}>
-            <span className={needs ? "hl font-semibold" : ""}>needs staff</span>
+            <span className={needs ? "font-semibold" : ""}>needs staff</span>
           </Link>
           <NavLink to="/me" className={item}>
-            {({ isActive }) => <span className={isActive ? "hl font-semibold" : ""}>me</span>}
+            {({ isActive }) => <span className={isActive ? "font-semibold" : ""}>me</span>}
           </NavLink>
         </div>
       </nav>

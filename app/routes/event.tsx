@@ -4,7 +4,7 @@ import { Button, Field, LinkButton, Pill, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { claim, deleteManualEvent, getEvent, setNeeded, unclaim } from "~/lib/events.server";
 import { db } from "~/lib/db.server";
-import { fmtDateTime, fmtRange, isoToZonedInput, zonedInputToIso } from "~/lib/time";
+import { fmtDateTime, fmtRange, fmtTime, isoToZonedInput, shiftIso, zonedInputToIso } from "~/lib/time";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.event ? `${loaderData.event.title} · staff.tiat` : "staff.tiat" }];
@@ -93,7 +93,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
         )}
         <h1 className={`break-words text-3xl font-semibold leading-tight ${event.status === "cancelled" ? "line-through" : ""}`}>{event.title}</h1>
         <p className="mt-1 text-xl">
-          {fmtDateTime(event.start_at)} <span className="text-muted">to {fmtRange(event.start_at, event.end_at).split("–")[1]}</span>
+          {fmtDateTime(event.start_at)} to {fmtTime(event.end_at)}
         </p>
         <div className="mt-2 flex flex-wrap gap-3">
           {event.url && (
@@ -161,10 +161,10 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
           <Form method="post" className="flex flex-col gap-3">
             <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="arrive">
-                <input type="datetime-local" name="start" defaultValue={isoToZonedInput(mine?.start_at ?? event.start_at)} required />
+                <input type="datetime-local" name="start" defaultValue={isoToZonedInput(mine ? (mine.start_at ?? event.start_at) : shiftIso(event.start_at, -30))} required />
               </Field>
               <Field label="leave">
-                <input type="datetime-local" name="end" defaultValue={isoToZonedInput(mine?.end_at ?? event.end_at)} required />
+                <input type="datetime-local" name="end" defaultValue={isoToZonedInput(mine ? (mine.end_at ?? event.end_at) : shiftIso(event.end_at, 30))} required />
               </Field>
             </div>
             <Field label="note (optional)">
