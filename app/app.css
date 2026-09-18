@@ -1,0 +1,43 @@
+@import "tailwindcss" source(".");
+
+@theme {
+  --font-sans: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --color-yellow: #eeff42;
+  --color-ink: #111111;
+  --color-line: #222222;
+  --color-muted: #666666;
+  --color-faint: #eeeeee;
+  --color-paper: #ffffff;
+}
+
+html {
+  color-scheme: light only;
+  background: var(--color-paper);
+}
+
+body {
+  @apply bg-paper text-ink antialiased;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+@utility hl {
+  /* the tiat.place yellow highlight used on active nav items */
+  background: var(--color-yellow);
+  color: var(--color-ink);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+input,
+select,
+textarea {
+  @apply w-full border border-line bg-paper px-3 py-2 text-ink outline-none;
+  border-radius: 0;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  @apply border-2 border-ink;
+  box-shadow: 4px 4px 0 var(--color-yellow);
+}

@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development. Never committed.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+ADMIN_EMAILS=you@gmail.com
+# Enables /dev/login (fake sign-in without Google). Only honoured by the Vite dev server.
+DEV_LOGIN=1

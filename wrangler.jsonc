@@ -1,0 +1,35 @@
+/**
+ * Wrangler config: https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "tiat-staff",
+	"compatibility_date": "2026-09-16",
+	"main": "./workers/app.ts",
+	"vars": {
+		// Public Luma ICS feed for https://luma.com/tiat (no API key needed)
+		"LUMA_ICS_URL": "https://api.lu.ma/ics/get?entity=calendar&id=cal-twiOosdGMMY66DI",
+		// Comma-separated emails that become admins on first Google sign-in.
+		// Override locally in .dev.vars or in the Cloudflare dashboard.
+		"ADMIN_EMAILS": "",
+		// OAuth client id is not secret. The client secret is set with `wrangler secret put GOOGLE_CLIENT_SECRET`.
+		"GOOGLE_CLIENT_ID": ""
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "tiat-staff",
+			// Replace with the id printed by `wrangler d1 create tiat-staff`
+			"database_id": "REPLACE_WITH_D1_DATABASE_ID",
+			"migrations_dir": "migrations"
+		}
+	],
+	"triggers": {
+		// Refresh the Luma feed every 10 minutes
+		"crons": ["*/10 * * * *"]
+	},
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": true
+}
