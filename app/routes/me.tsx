@@ -215,7 +215,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
       {admin && (
         <section>
-          <SectionTitle>the team</SectionTitle>
+          <SectionTitle>team</SectionTitle>
           <ul className="mb-4">
             {admin.users.map((u) => (
               <li key={u.id} className={`flex items-center justify-between gap-2 border-b border-faint py-2 ${u.active ? "" : "opacity-50"}`}>
