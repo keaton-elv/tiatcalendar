@@ -84,3 +84,19 @@ set in `app/lib/time.ts`.
 
 Luma events that disappear from the feed are marked cancelled rather than deleted,
 so anyone booked on them can still see what happened.
+
+## Security notes
+
+- Sign-in is Google OAuth with the basic profile scopes only. The email must be on
+  the allowlist (or in `ADMIN_EMAILS`) to get a session. Removing someone from the
+  team also deletes their sessions.
+- Sessions are 32 random bytes, stored hashed, in an HttpOnly, Secure, SameSite=Lax
+  cookie for 30 days. Expired rows are pruned by the cron.
+- State-changing requests are rejected when the browser marks them cross-site,
+  on top of the SameSite cookie. Post-login redirects only accept same-origin paths.
+- Every response carries HSTS, nosniff, frame-ancestors none, a moderate CSP and
+  noindex. All SQL is parameterised. Luma URLs are only rendered if they are http(s).
+- Calendar feed URLs are unauthenticated by design (calendar apps cannot log in),
+  so each contains a per-person 192-bit secret. They stop working when the person
+  is removed, and anyone can regenerate theirs from the Me page.
+- The dev login route is compiled out of production builds.

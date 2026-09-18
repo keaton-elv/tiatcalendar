@@ -4,7 +4,7 @@ import { AddToCalendar } from "~/components/add-to-calendar";
 import { Button, Field, Notice, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { createUser, requireAdmin } from "~/lib/auth.server";
-import { db, type User } from "~/lib/db.server";
+import { db, randomToken, type User } from "~/lib/db.server";
 import { listShifts } from "~/lib/events.server";
 import { lastLumaSync, syncLuma } from "~/lib/luma.server";
 import { fmtDateTime, fmtTime } from "~/lib/time";
@@ -50,6 +50,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   const user = context.get(userContext)!;
   const form = await request.formData();
   const intent = String(form.get("intent"));
+
+  if (intent === "reset_feeds") {
+    await db().prepare("UPDATE users SET ics_token = ?1 WHERE id = ?2").bind(randomToken(24), user.id).run();
+    return { ok: "new feed links made. re-subscribe on any calendar that used the old ones" };
+  }
 
   if (intent === "set_name") {
     const name = String(form.get("name") ?? "").trim().slice(0, 60);
@@ -185,6 +190,12 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
             <code className="mt-1 block break-all">{icsUrl}</code>
             <code className="mt-1 block break-all">{icsAllUrl}</code>
             <p className="mt-1">keep these private, they're your keys! google checks feeds a few times a day, apple more often.</p>
+            <Form method="post" className="mt-2">
+              <input type="hidden" name="intent" value="reset_feeds" />
+              <Button type="submit" variant="ghost" className="px-2 py-1 text-sm" disabled={busy}>
+                reset my feed links
+              </Button>
+            </Form>
           </details>
         </div>
       </section>
