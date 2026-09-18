@@ -183,7 +183,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
               </span>
             </div>
           ))}
-          <p className="text-sm text-muted">google subscriptions can only be added from a computer, then they sync to your phone</p>
+          <p className="text-sm text-muted">if the google button opens the google calendar app and nothing happens, do it from a computer</p>
           <details className="text-sm text-muted">
             <summary className="cursor-pointer">feed urls, if you'd rather paste them</summary>
             <code className="mt-1 block break-all">{icsUrl}</code>
