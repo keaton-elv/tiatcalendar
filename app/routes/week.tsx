@@ -58,7 +58,7 @@ export default function Week({ loaderData }: Route.ComponentProps) {
           <ul className="flex flex-col gap-2">
             {day.events.map((e) => (
               <li key={e.id}>
-                <Link to={`/events/${e.id}`} className="card block px-4 py-3 transition-shadow hover:shadow-[0_4px_12px_rgba(238,255,66,0.5)]">
+                <Link to={`/events/${e.id}`} className="card block px-4 py-3 transition-[border-color,box-shadow] hover:border-ink hover:shadow-[0_4px_12px_rgba(238,255,66,0.4)]">
                   <span className="flex items-center justify-between gap-3">
                     <span className="text-muted">{fmtRange(e.start_at, e.end_at)}</span>
                     <Pill needed={e.needed} claimed={e.staff.length} status={e.status} />
