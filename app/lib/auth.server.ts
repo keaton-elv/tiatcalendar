@@ -125,11 +125,13 @@ export async function findAllowedUser(profile: GoogleProfile): Promise<User | nu
   }
   if (!user.active) return null;
 
+  // Google only fills in a blank name; a name set by an admin or by the person themselves wins.
+  const name = user.name || profile.name || null;
   await db()
-    .prepare("UPDATE users SET name = COALESCE(?1, name), picture = ?2, last_login_at = ?3 WHERE id = ?4")
-    .bind(profile.name ?? null, profile.picture ?? null, nowIso(), user.id)
+    .prepare("UPDATE users SET name = ?1, picture = ?2, last_login_at = ?3 WHERE id = ?4")
+    .bind(name, profile.picture ?? null, nowIso(), user.id)
     .run();
-  return { ...user, name: profile.name ?? user.name, picture: profile.picture ?? null };
+  return { ...user, name, picture: profile.picture ?? null };
 }
 
 export async function createUser(input: { email: string; name?: string | null; role?: Role }): Promise<User> {

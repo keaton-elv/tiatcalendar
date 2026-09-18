@@ -44,11 +44,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const user = context.get(userContext);
-  requireAdmin(user);
+  const user = context.get(userContext)!;
   const form = await request.formData();
   const intent = String(form.get("intent"));
 
+  if (intent === "set_name") {
+    const name = String(form.get("name") ?? "").trim().slice(0, 60);
+    if (!name) return { error: "name can't be empty" };
+    await db().prepare("UPDATE users SET name = ?1 WHERE id = ?2").bind(name, user.id).run();
+    return { ok: `hi ${name}!` };
+  }
+
+  requireAdmin(user);
   switch (intent) {
     case "add_user": {
       const email = String(form.get("email") ?? "").trim().toLowerCase();
@@ -91,18 +98,30 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex items-baseline justify-between">
-        <div>
+      <header>
+        <div className="flex items-baseline justify-between">
           <h1 className="break-words text-3xl font-semibold leading-tight">{me.name}</h1>
-          <p className="text-muted">
-            {me.email} · {me.role}
-          </p>
+          <Form method="post" action="/logout">
+            <Button type="submit" variant="ghost" className="whitespace-nowrap px-2 py-1 text-sm">
+              sign out
+            </Button>
+          </Form>
         </div>
-        <Form method="post" action="/logout">
-          <Button type="submit" variant="ghost" className="whitespace-nowrap px-2 py-1 text-sm">
-            sign out
-          </Button>
-        </Form>
+        <p className="text-muted">
+          {me.email} · {me.role}
+        </p>
+        <details className="mt-2">
+          <summary className="cursor-pointer text-muted underline">change name</summary>
+          <Form method="post" className="mt-2 flex items-end gap-2">
+            <input type="hidden" name="intent" value="set_name" />
+            <Field label="what should we call you?">
+              <input name="name" defaultValue={me.name} required maxLength={60} />
+            </Field>
+            <Button type="submit" variant="secondary" disabled={busy} className="whitespace-nowrap">
+              save
+            </Button>
+          </Form>
+        </details>
       </header>
 
       {actionData && "error" in actionData && <Notice tone="error">{actionData.error}</Notice>}
