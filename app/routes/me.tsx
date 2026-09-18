@@ -155,7 +155,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
       <section>
         <SectionTitle>calendar feeds</SectionTitle>
-        <p className="mb-3 text-muted">subscribe once, every shift shows up on its own</p>
+        <p className="mb-3 text-muted">subscribe to add shifts to your calendar</p>
         <div className="flex flex-col gap-3">
           {[
             { label: "my shifts", url: icsUrl },
