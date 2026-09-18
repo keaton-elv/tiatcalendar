@@ -11,22 +11,30 @@
 		"LUMA_ICS_URL": "https://api.lu.ma/ics/get?entity=calendar&id=cal-twiOosdGMMY66DI",
 		// Comma-separated emails that become admins on first Google sign-in.
 		// Override locally in .dev.vars or in the Cloudflare dashboard.
-		"ADMIN_EMAILS": "",
+		"ADMIN_EMAILS": "ashleyjherr@gmail.com,keatonelvins@gmail.com",
 		// OAuth client id is not secret. The client secret is set with `wrangler secret put GOOGLE_CLIENT_SECRET`.
-		"GOOGLE_CLIENT_ID": ""
+		"GOOGLE_CLIENT_ID": "648759271727-koe1l9o20jljr423apfvlksdnp9bjjh9.apps.googleusercontent.com"
 	},
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "tiat-staff",
 			// Replace with the id printed by `wrangler d1 create tiat-staff`
-			"database_id": "REPLACE_WITH_D1_DATABASE_ID",
+			"database_id": "0ec1259f-6707-4e15-80e8-f2076be4aa3b",
 			"migrations_dir": "migrations"
+		},
+		{
+			"binding": "tiat_staff",
+			"database_name": "tiat-staff",
+			"database_id": "0ec1259f-6707-4e15-80e8-f2076be4aa3b",
+			"remote": true
 		}
 	],
 	"triggers": {
 		// Refresh the Luma feed every 10 minutes
-		"crons": ["*/10 * * * *"]
+		"crons": [
+			"*/10 * * * *"
+		]
 	},
 	"observability": {
 		"enabled": true
