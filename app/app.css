@@ -58,7 +58,7 @@ select,
 textarea {
   @apply w-full border border-faint bg-paper px-3 py-2 text-ink outline-none;
   border-radius: 8px;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 /* iOS gives date inputs an intrinsic width and ignores width: 100% unless appearance is reset */
 input[type="date"],
@@ -76,7 +76,6 @@ input:focus,
 select:focus,
 textarea:focus {
   @apply border-mid;
-  box-shadow: 0 4px 12px rgba(238, 255, 66, 0.4);
 }
 
 /* the scrolling banner, like the one on tiat.place */
