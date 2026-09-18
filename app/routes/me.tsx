@@ -132,7 +132,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
       <section>
         <SectionTitle>your shifts</SectionTitle>
-        {shifts.length === 0 && <p className="text-muted">nothing yet :)</p>}
+        {shifts.length === 0 && <p className="text-muted">nothing yet!</p>}
         <ul>
           {shifts.map((s) => (
             <li key={s.id} className="border-b border-faint py-2">
@@ -155,7 +155,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
       <section>
         <SectionTitle>calendar feeds</SectionTitle>
-        <p className="mb-3 text-muted">subscribe to add shifts to your calendar</p>
+        <p className="mb-3 text-muted">automatically add shifts to your calendar</p>
         <div className="flex flex-col gap-3">
           {[
             { label: "my shifts", url: icsUrl },

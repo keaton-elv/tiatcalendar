@@ -43,7 +43,7 @@ export default function Week({ loaderData }: Route.ComponentProps) {
       <h1 className="sr-only">{needsOnly ? "Events that need staff" : "This week"}</h1>
       {days.length === 0 && (
         <p className="mt-8 text-center text-muted">
-          {needsOnly ? `everything in the next ${daysAhead} days is covered!! <3` : `nothing on the calendar for the next ${daysAhead} days :)`}
+          {needsOnly ? `everything in the next ${daysAhead} days is covered!! <3` : `nothing on the calendar for the next ${daysAhead} days`}
         </p>
       )}
       {days.map((day) => (
