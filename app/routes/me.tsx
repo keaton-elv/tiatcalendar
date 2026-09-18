@@ -173,20 +173,19 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
                   apple
                 </a>
                 <a
-                  href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl"
+                  href={`https://calendar.google.com/calendar/r?cid=${feed.url.replace(/^https?:/, "webcal:")}`}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={() => navigator.clipboard?.writeText(feed.url).catch(() => {})}
                   className="rounded-md border border-ink px-3 py-1 font-semibold hover:bg-ink hover:text-paper"
-                  title="copies the url, then opens google calendar's add-by-url page"
                 >
                   google
                 </a>
               </span>
             </div>
           ))}
+          <p className="text-sm text-muted">google subscriptions can only be added from a computer, then they sync to your phone</p>
           <details className="text-sm text-muted">
-            <summary className="cursor-pointer">feed urls (the google button copies yours)</summary>
+            <summary className="cursor-pointer">feed urls, if you'd rather paste them</summary>
             <code className="mt-1 block break-all">{icsUrl}</code>
             <code className="mt-1 block break-all">{icsAllUrl}</code>
             <p className="mt-1">keep these private, they're your keys! google checks feeds a few times a day, apple more often.</p>
