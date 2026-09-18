@@ -32,16 +32,14 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">
       <div>
-        <h1 className="text-5xl font-bold leading-none">
-          staff.<span className="hl">tiat</span>
-        </h1>
+        <h1 className="text-5xl font-medium leading-none">staff.tiat</h1>
         <p className="mt-2 text-xl text-muted">who's opening, who's working, what still needs someone &lt;3</p>
       </div>
 
       {error && <Notice tone="error">{errors[error] ?? "something went wrong"}</Notice>}
 
       {google ? (
-        <a href={`/auth/google${q}`} className="block rounded-lg bg-yellow px-4 py-3 text-center text-xl font-bold hover:bg-ink hover:text-yellow">
+        <a href={`/auth/google${q}`} className="block rounded-md bg-yellow px-4 py-3 text-center text-xl font-semibold hover:bg-ink hover:text-yellow">
           sign in with google
         </a>
       ) : (

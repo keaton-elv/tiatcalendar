@@ -48,7 +48,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 export default function EditEvent({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <div>
-      <h1 className="mb-4 text-3xl font-bold">edit event</h1>
+      <h1 className="mb-4 text-3xl font-semibold">edit event</h1>
       <EventForm values={loaderData.values} error={actionData?.error} submitLabel="save" cancelTo={`/events/${loaderData.id}`} />
     </div>
   );

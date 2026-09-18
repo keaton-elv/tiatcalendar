@@ -38,13 +38,13 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="marquee bg-yellow text-lg" aria-hidden="true">
+      <div className="marquee border-b border-line bg-yellow py-1.5 text-lg" aria-hidden="true">
         <div className="marquee-track">
           {[0, 1].map((rep) => (
             <span key={rep}>
               {ticker.map((g, i) => (
                 <span key={`${rep}-${i}`} className="mx-6">
-                  {gaps.length ? <span className="font-bold">needs someone:</span> : null}{" "}
+                  {gaps.length ? <span className="font-semibold">needs someone:</span> : null}{" "}
                   {g.id ? (
                     <Link to={`/events/${g.id}`} className="underline">
                       {g.label}
@@ -61,10 +61,10 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-4 py-3">
-          <Link to="/" className="text-2xl font-bold leading-none">
-            staff.<span className="hl">tiat</span>
+          <Link to="/" className="text-2xl font-medium leading-none">
+            staff.tiat
           </Link>
-          <Link to="/events/new" className="rounded-lg border border-ink px-3 py-1 text-lg font-bold leading-tight hover:bg-ink hover:text-paper">
+          <Link to="/events/new" className="rounded-md border border-ink px-3 py-1 text-lg font-medium leading-tight hover:bg-ink hover:text-paper">
             + event
           </Link>
         </header>
@@ -77,13 +77,13 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper">
         <div className="mx-auto flex max-w-md">
           <NavLink to="/" end className={item}>
-            <span className={pathname === "/" && !needs ? "hl font-bold" : ""}>week</span>
+            <span className={pathname === "/" && !needs ? "hl font-semibold" : ""}>week</span>
           </NavLink>
           <Link to="/?needs=1" className={item}>
-            <span className={needs ? "hl font-bold" : ""}>needs staff</span>
+            <span className={needs ? "hl font-semibold" : ""}>needs staff</span>
           </Link>
           <NavLink to="/me" className={item}>
-            {({ isActive }) => <span className={isActive ? "hl font-bold" : ""}>me</span>}
+            {({ isActive }) => <span className={isActive ? "hl font-semibold" : ""}>me</span>}
           </NavLink>
         </div>
       </nav>

@@ -88,10 +88,10 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
         {(event.source === "manual" || event.status === "cancelled") && (
           <div className="mb-1 flex flex-wrap items-center gap-2">
             {event.source === "manual" && <span className="tag">not on luma</span>}
-            {event.status === "cancelled" && <span className="hl font-bold">cancelled on luma</span>}
+            {event.status === "cancelled" && <span className="hl font-semibold">cancelled on luma</span>}
           </div>
         )}
-        <h1 className={`break-words text-3xl font-bold leading-tight ${event.status === "cancelled" ? "line-through" : ""}`}>{event.title}</h1>
+        <h1 className={`break-words text-3xl font-semibold leading-tight ${event.status === "cancelled" ? "line-through" : ""}`}>{event.title}</h1>
         <p className="mt-1 text-xl">
           {fmtDateTime(event.start_at)} <span className="text-muted">to {fmtRange(event.start_at, event.end_at).split("–")[1]}</span>
         </p>
@@ -127,7 +127,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
           {event.staff.map((s) => (
             <li key={s.id} className="flex items-start justify-between gap-3 border-b border-faint py-2">
               <div>
-                <div className="text-xl font-semibold">
+                <div className="text-xl font-medium">
                   {s.name} {s.user_id === me.id && <span className="text-sm font-normal text-muted">(you)</span>}
                 </div>
                 {(s.start_at || s.end_at) && (
@@ -159,8 +159,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
           <SectionTitle>{mine ? "your shift" : "sign up"}</SectionTitle>
           {actionData && "error" in actionData && <p className="mb-2 font-bold">{actionData.error}</p>}
           <Form method="post" className="flex flex-col gap-3">
-            <input type="hidden" name="intent" value="claim" />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="arrive">
                 <input type="datetime-local" name="start" defaultValue={isoToZonedInput(mine?.start_at ?? event.start_at)} required />
               </Field>
@@ -172,7 +171,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
               <input type="text" name="note" defaultValue={mine?.note ?? ""} placeholder="i can open! / leaving at 9 / bringing snacks" maxLength={200} />
             </Field>
             <div className="flex gap-3">
-              <Button type="submit" disabled={busy} className="flex-1">
+              <Button type="submit" name="intent" value="claim" disabled={busy} className="flex-1">
                 {mine ? "update" : openSlots === 0 ? "add me anyway +" : "sign me up!"}
               </Button>
               {mine && (
@@ -187,7 +186,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
 
       {event.description && (
         <details className="mt-6">
-          <summary className="cursor-pointer text-xl font-bold">details</summary>
+          <summary className="cursor-pointer text-xl font-semibold">details</summary>
           <p className="mt-2 whitespace-pre-wrap text-muted">{event.description}</p>
         </details>
       )}

@@ -90,7 +90,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
     <div className="flex flex-col gap-8">
       <header className="flex items-baseline justify-between">
         <div>
-          <h1 className="break-words text-3xl font-bold leading-tight">{me.name}</h1>
+          <h1 className="break-words text-3xl font-semibold leading-tight">{me.name}</h1>
           <p className="text-muted">
             {me.email} · {me.role}
           </p>
@@ -112,7 +112,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
           {shifts.map((s) => (
             <li key={s.id} className="border-b border-faint py-2">
               <Link to={`/events/${s.eventId}`} className="block hover:bg-faint">
-                <div className={`text-xl font-semibold ${s.status === "cancelled" ? "line-through text-muted" : ""}`}>{s.title}</div>
+                <div className={`text-xl font-medium ${s.status === "cancelled" ? "line-through text-muted" : ""}`}>{s.title}</div>
                 <div className="text-muted">
                   {fmtDateTime(s.start)} to {fmtTime(s.end)}
                   {s.note && <> · “{s.note}”</>}
@@ -125,12 +125,12 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
       <section>
         <SectionTitle>phone calendar</SectionTitle>
-        <p className="mb-2 text-muted">subscribe once and your shifts show up in google calendar or apple calendar on their own &lt;3</p>
+        <p className="mb-2 text-muted">sync with google/apple calendar</p>
         <div className="flex flex-col gap-2">
-          <a href={icsUrl.replace(/^https?:/, "webcal:")} className="rounded-lg border border-ink px-3 py-2 text-center text-lg font-bold hover:bg-ink hover:text-paper">
+          <a href={icsUrl.replace(/^https?:/, "webcal:")} className="rounded-md border border-ink px-3 py-2 text-center text-lg font-semibold hover:bg-ink hover:text-paper">
             subscribe to my shifts
           </a>
-          <a href={icsAllUrl.replace(/^https?:/, "webcal:")} className="rounded-lg border border-faint px-3 py-2 text-center text-lg font-bold text-muted hover:border-ink hover:text-ink">
+          <a href={icsAllUrl.replace(/^https?:/, "webcal:")} className="rounded-md border border-faint px-3 py-2 text-center text-lg font-semibold text-muted hover:border-ink hover:text-ink">
             subscribe to everyone's shifts
           </a>
           <details className="text-sm text-muted">
@@ -162,7 +162,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
             {admin.users.map((u) => (
               <li key={u.id} className={`flex items-center justify-between gap-2 border-b border-faint py-2 ${u.active ? "" : "opacity-50"}`}>
                 <div className="min-w-0">
-                  <div className="truncate text-xl font-semibold">{u.name ?? u.email}</div>
+                  <div className="truncate text-xl font-medium">{u.name ?? u.email}</div>
                   <div className="truncate text-sm text-muted">
                     {u.email} · {u.last_login_at ? "signed in" : "hasn't signed in yet"}
                   </div>
@@ -191,7 +191,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
           </ul>
           <Form method="post" className="card flex flex-col gap-3 p-3">
             <input type="hidden" name="intent" value="add_user" />
-            <div className="text-xl font-bold">add someone +</div>
+            <div className="text-xl font-semibold">add someone +</div>
             <Field label="google email">
               <input type="email" name="email" required placeholder="name@gmail.com" />
             </Field>

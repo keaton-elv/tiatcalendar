@@ -25,7 +25,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function NewEvent({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <div>
-      <h1 className="mb-1 text-3xl font-bold">new event +</h1>
+      <h1 className="mb-1 text-3xl font-semibold">new event +</h1>
       <p className="mb-4 text-muted">for anything that isn't on luma: installs, private viewings, cleanup days, etc</p>
       <EventForm
         values={{ title: "", date: loaderData.today, start: "18:00", end: "21:00", needed: 1, location: "151 powell", description: "" }}

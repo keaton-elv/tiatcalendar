@@ -4,7 +4,7 @@ import { staffing } from "~/lib/staffing";
 
 export function Pill({ needed, claimed, status }: { needed: number; claimed: number; status?: "active" | "cancelled" }) {
   const s = staffing(needed, claimed, status);
-  const base = "inline-block whitespace-nowrap rounded px-2 py-0.5 text-base font-bold";
+  const base = "inline-block whitespace-nowrap rounded px-2 py-0.5 text-base font-semibold";
   const style = {
     none: "bg-yellow text-ink",
     partial: "border border-ink bg-paper text-ink",
@@ -28,7 +28,7 @@ const buttonStyles = {
   ghost: "bg-transparent text-ink border-transparent underline hover:bg-faint hover:no-underline",
 };
 
-const buttonBase = "cursor-pointer rounded-lg border px-4 py-2 text-lg font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+const buttonBase = "cursor-pointer rounded-md border px-4 py-2 text-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 export function Button({ children, variant = "primary", className = "", ...rest }: ButtonProps) {
   return (
@@ -48,7 +48,7 @@ export function LinkButton({ children, variant = "secondary", className = "", ..
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       <span className="mb-1 block text-muted">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-sm text-muted">{hint}</span>}
@@ -59,7 +59,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline justify-between border-b border-line pb-1">
-      <h2 className="text-2xl font-bold">{children}</h2>
+      <h2 className="text-2xl font-semibold">{children}</h2>
       {right}
     </div>
   );

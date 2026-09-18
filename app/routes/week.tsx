@@ -51,7 +51,7 @@ export default function Week({ loaderData }: Route.ComponentProps) {
       )}
       {days.map((day) => (
         <section key={day.key} className="mb-6">
-          <h2 className="mb-2 text-2xl font-bold">
+          <h2 className="mb-2 text-2xl font-semibold">
             {day.isToday ? <span className="hl">today</span> : day.heading}
             {day.isToday && <span className="ml-2 font-normal text-muted">{day.heading}</span>}
           </h2>
@@ -63,7 +63,7 @@ export default function Week({ loaderData }: Route.ComponentProps) {
                     <span className="text-muted">{fmtRange(e.start_at, e.end_at)}</span>
                     <Pill needed={e.needed} claimed={e.staff.length} status={e.status} />
                   </span>
-                  <span className={`mt-1 block break-words text-xl font-semibold leading-tight ${e.status === "cancelled" ? "line-through text-muted" : ""}`}>
+                  <span className={`mt-1 block break-words text-xl font-medium leading-tight ${e.status === "cancelled" ? "line-through text-muted" : ""}`}>
                     {e.title}
                   </span>
                   <span className="mt-2 flex flex-wrap items-center gap-2 text-muted">

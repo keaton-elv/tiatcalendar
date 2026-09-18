@@ -9,7 +9,7 @@ export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&display=swap",
+    href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600&display=swap",
   },
 ];
 
@@ -57,7 +57,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   return (
     <main className="mx-auto max-w-md p-6">
-      <h1 className="text-4xl font-bold">{message.toLowerCase()}</h1>
+      <h1 className="text-4xl font-semibold">{message.toLowerCase()}</h1>
       <p className="mt-2 text-muted">{details}</p>
       <a href="/" className="mt-6 inline-block underline">
         ← back to the week
