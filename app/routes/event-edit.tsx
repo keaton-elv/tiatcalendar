@@ -7,7 +7,7 @@ import { getEvent, updateManualEvent } from "~/lib/events.server";
 import { isoToZonedInput } from "~/lib/time";
 
 export function meta() {
-  return [{ title: "Edit event · tiat staff" }];
+  return [{ title: "edit event · staff.tiat" }];
 }
 
 async function loadEditable(id: string, context: Route.LoaderArgs["context"]) {
@@ -48,8 +48,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 export default function EditEvent({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <div>
-      <h1 className="mb-4 text-3xl font-bold uppercase">Edit event</h1>
-      <EventForm values={loaderData.values} error={actionData?.error} submitLabel="Save" cancelTo={`/events/${loaderData.id}`} />
+      <h1 className="mb-4 text-3xl font-bold">edit event</h1>
+      <EventForm values={loaderData.values} error={actionData?.error} submitLabel="save" cancelTo={`/events/${loaderData.id}`} />
     </div>
   );
 }

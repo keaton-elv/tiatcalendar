@@ -61,7 +61,7 @@ export function fmtDayHeading(key: string): string {
   const weekday = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long" }).format(noon);
   const month = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short" }).format(noon);
   void y; void m;
-  return `${weekday} ${month} ${d}`;
+  return `${weekday.toLowerCase()} ${month.toLowerCase()} ${d}`;
 }
 
 export function fmtTime(iso: string): string {

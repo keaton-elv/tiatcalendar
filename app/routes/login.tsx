@@ -6,7 +6,7 @@ import { userContext } from "~/context";
 import { googleConfigured } from "~/lib/auth.server";
 
 export function meta() {
-  return [{ title: "Sign in · tiat staff" }];
+  return [{ title: "staff.tiat" }];
 }
 
 export function loader({ request, context }: Route.LoaderArgs) {
@@ -21,9 +21,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
 }
 
 const errors: Record<string, string> = {
-  "not-allowed": "That Google account is not on the staff list. Ask Ash to add it.",
-  state: "Sign-in got interrupted. Try again.",
-  google: "Google sign-in failed. Try again.",
+  "not-allowed": "that google account isn't on the team list yet. ask ash to add it!",
+  state: "sign-in got interrupted, try again?",
+  google: "google sign-in failed, try again?",
 };
 
 export default function Login({ loaderData }: Route.ComponentProps) {
@@ -32,25 +32,25 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">
       <div>
-        <h1 className="text-5xl font-bold uppercase leading-none">
-          tiat <span className="hl">staff</span>
+        <h1 className="text-5xl font-bold leading-none">
+          staff.<span className="hl">tiat</span>
         </h1>
-        <p className="mt-2 text-xl text-muted">Who is opening, who is working, what still needs someone.</p>
+        <p className="mt-2 text-xl text-muted">who's opening, who's working, what still needs someone &lt;3</p>
       </div>
 
-      {error && <Notice tone="error">{errors[error] ?? "Something went wrong."}</Notice>}
+      {error && <Notice tone="error">{errors[error] ?? "something went wrong"}</Notice>}
 
       {google ? (
-        <a href={`/auth/google${q}`} className="block border-2 border-ink bg-yellow px-4 py-3 text-center text-xl font-bold uppercase hover:bg-ink hover:text-yellow">
-          Sign in with Google
+        <a href={`/auth/google${q}`} className="block rounded-lg bg-yellow px-4 py-3 text-center text-xl font-bold hover:bg-ink hover:text-yellow">
+          sign in with google
         </a>
       ) : (
-        <Notice tone="error">Google sign-in is not configured yet. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.</Notice>
+        <Notice tone="error">google sign-in isn't configured yet. set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.</Notice>
       )}
 
       {devLogin && (
         <a href={`/dev/login${q}`} className="text-center text-muted underline">
-          Dev login (no Google)
+          dev login (no google)
         </a>
       )}
     </main>

@@ -7,7 +7,7 @@ import { db } from "~/lib/db.server";
 import { fmtDateTime, fmtRange, isoToZonedInput, zonedInputToIso } from "~/lib/time";
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.event ? `${loaderData.event.title} · tiat staff` : "tiat staff" }];
+  return [{ title: loaderData?.event ? `${loaderData.event.title} · staff.tiat` : "staff.tiat" }];
 }
 
 export async function loader({ params, context }: Route.LoaderArgs) {
@@ -34,7 +34,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       const end = String(form.get("end") ?? "");
       const startIso = start ? zonedInputToIso(start) : null;
       const endIso = end ? zonedInputToIso(end) : null;
-      if (startIso && endIso && endIso <= startIso) return { error: "End must be after start." };
+      if (startIso && endIso && endIso <= startIso) return { error: "leave has to be after arrive!" };
       await claim(event.id, user.id, {
         start_at: startIso === event.start_at ? null : startIso,
         end_at: endIso === event.end_at ? null : endIso,
@@ -81,43 +81,44 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
   return (
     <article>
       <Link to="/" className="text-muted underline">
-        ← Week
+        ← week
       </Link>
 
       <header className="mt-3">
-        <div className="flex flex-wrap items-center gap-2 text-sm uppercase tracking-wide text-muted">
-          <span>{event.source === "luma" ? "Luma" : "Manual"}</span>
-          {event.status === "cancelled" && <span className="hl font-bold">Cancelled on Luma</span>}
-        </div>
+        {(event.source === "manual" || event.status === "cancelled") && (
+          <div className="mb-1 flex flex-wrap items-center gap-2">
+            {event.source === "manual" && <span className="tag">not on luma</span>}
+            {event.status === "cancelled" && <span className="hl font-bold">cancelled on luma</span>}
+          </div>
+        )}
         <h1 className={`break-words text-3xl font-bold leading-tight ${event.status === "cancelled" ? "line-through" : ""}`}>{event.title}</h1>
         <p className="mt-1 text-xl">
           {fmtDateTime(event.start_at)} <span className="text-muted">to {fmtRange(event.start_at, event.end_at).split("–")[1]}</span>
         </p>
-        {event.location && <p className="text-muted">{event.location}</p>}
         <div className="mt-2 flex flex-wrap gap-3">
           {event.url && (
             <a href={event.url} target="_blank" rel="noreferrer" className="underline">
-              Open on Luma ↗
+              luma ↗
             </a>
           )}
           {canEdit && (
             <Link to={`/events/${event.id}/edit`} className="underline">
-              Edit
+              edit
             </Link>
           )}
         </div>
       </header>
 
       <section className="mt-6">
-        <SectionTitle right={<Pill needed={event.needed} claimed={event.staff.length} status={event.status} />}>Staffing</SectionTitle>
+        <SectionTitle right={<Pill needed={event.needed} claimed={event.staff.length} status={event.status} />}>scheduled</SectionTitle>
 
         {me.isAdmin && (
           <Form method="post" className="mb-3 flex items-center gap-2 text-muted">
             <input type="hidden" name="intent" value="needed" />
-            <span>Needed:</span>
+            <span>needed:</span>
             <input type="number" name="needed" min={1} max={20} defaultValue={event.needed} className="w-16 py-1 text-center" />
-            <Button type="submit" variant="ghost" className="border-muted px-2 py-1 text-sm" disabled={busy}>
-              Set
+            <Button type="submit" variant="ghost" className="px-2 py-1 text-sm" disabled={busy}>
+              set
             </Button>
           </Form>
         )}
@@ -139,7 +140,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
                   <input type="hidden" name="intent" value="remove" />
                   <input type="hidden" name="user_id" value={s.user_id} />
                   <Button type="submit" variant="ghost" className="px-2 py-1 text-sm" disabled={busy}>
-                    Remove
+                    remove
                   </Button>
                 </Form>
               )}
@@ -147,7 +148,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
           ))}
           {Array.from({ length: openSlots }).map((_, i) => (
             <li key={`open-${i}`} className="border-b border-dashed border-muted py-2 text-xl text-muted">
-              Open slot
+              open slot · could be you!
             </li>
           ))}
         </ul>
@@ -155,28 +156,28 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
 
       {event.status === "active" && (
         <section className="mt-6">
-          <SectionTitle>{mine ? "Your shift" : "I'll be there"}</SectionTitle>
+          <SectionTitle>{mine ? "your shift" : "sign up"}</SectionTitle>
           {actionData && "error" in actionData && <p className="mb-2 font-bold">{actionData.error}</p>}
           <Form method="post" className="flex flex-col gap-3">
             <input type="hidden" name="intent" value="claim" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Arrive">
+              <Field label="arrive">
                 <input type="datetime-local" name="start" defaultValue={isoToZonedInput(mine?.start_at ?? event.start_at)} required />
               </Field>
-              <Field label="Leave">
+              <Field label="leave">
                 <input type="datetime-local" name="end" defaultValue={isoToZonedInput(mine?.end_at ?? event.end_at)} required />
               </Field>
             </div>
-            <Field label="Note (optional)">
-              <input type="text" name="note" defaultValue={mine?.note ?? ""} placeholder="e.g. can open, leaving early" maxLength={200} />
+            <Field label="note (optional)">
+              <input type="text" name="note" defaultValue={mine?.note ?? ""} placeholder="i can open! / leaving at 9 / bringing snacks" maxLength={200} />
             </Field>
             <div className="flex gap-3">
               <Button type="submit" disabled={busy} className="flex-1">
-                {mine ? "Update" : openSlots === 0 ? "Add me anyway" : "Claim slot"}
+                {mine ? "update" : openSlots === 0 ? "add me anyway +" : "sign me up!"}
               </Button>
               {mine && (
                 <Button type="submit" name="intent" value="unclaim" variant="danger" disabled={busy}>
-                  Remove me
+                  remove me
                 </Button>
               )}
             </div>
@@ -186,7 +187,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
 
       {event.description && (
         <details className="mt-6">
-          <summary className="cursor-pointer text-xl font-bold uppercase tracking-wide">Details</summary>
+          <summary className="cursor-pointer text-xl font-bold">details</summary>
           <p className="mt-2 whitespace-pre-wrap text-muted">{event.description}</p>
         </details>
       )}
@@ -197,7 +198,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
             <Form method="post" onSubmit={(e) => !confirm("Delete this event?") && e.preventDefault()}>
               <input type="hidden" name="intent" value="delete" />
               <Button type="submit" variant="danger" disabled={busy}>
-                Delete event
+                delete event
               </Button>
             </Form>
           )}
@@ -205,12 +206,12 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
             <Form method="post">
               <input type="hidden" name="intent" value="uncancel" />
               <Button type="submit" variant="secondary" disabled={busy}>
-                Mark active
+                mark active
               </Button>
             </Form>
           )}
           <LinkButton to="/" variant="ghost">
-            Back
+            back
           </LinkButton>
         </section>
       )}

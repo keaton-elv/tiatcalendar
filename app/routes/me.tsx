@@ -9,7 +9,7 @@ import { lastLumaSync, syncLuma } from "~/lib/luma.server";
 import { fmtDateTime, fmtTime } from "~/lib/time";
 
 export function meta() {
-  return [{ title: "Me · tiat staff" }];
+  return [{ title: "me · staff.tiat" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -49,36 +49,36 @@ export async function action({ request, context }: Route.ActionArgs) {
   switch (intent) {
     case "add_user": {
       const email = String(form.get("email") ?? "").trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "That does not look like an email." };
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "that doesn't look like an email" };
       const existing = await db().prepare("SELECT id FROM users WHERE email = ?1").bind(email).first();
-      if (existing) return { error: "Already on the list." };
+      if (existing) return { error: "already on the list!" };
       await createUser({ email, name: String(form.get("name") ?? "").trim() || null, role: form.get("role") === "admin" ? "admin" : "staff" });
-      return { ok: `Added ${email}.` };
+      return { ok: `added ${email} <3` };
     }
     case "set_role": {
       const id = String(form.get("user_id"));
-      if (id === user.id) return { error: "You cannot change your own role." };
+      if (id === user.id) return { error: "you can't change your own role" };
       const role = form.get("role") === "admin" ? "admin" : "staff";
       await db().prepare("UPDATE users SET role = ?1 WHERE id = ?2").bind(role, id).run();
-      return { ok: "Role updated." };
+      return { ok: "role updated" };
     }
     case "toggle_active": {
       const id = String(form.get("user_id"));
-      if (id === user.id) return { error: "You cannot deactivate yourself." };
+      if (id === user.id) return { error: "you can't remove yourself" };
       await db().prepare("UPDATE users SET active = 1 - active WHERE id = ?1").bind(id).run();
       await db().prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id).run();
-      return { ok: "Updated." };
+      return { ok: "updated" };
     }
     case "sync": {
       try {
         const r = await syncLuma();
-        return { ok: `Synced Luma: ${r.total} events, ${r.upserted} changed, ${r.cancelled} cancelled.` };
+        return { ok: `synced luma: ${r.total} events, ${r.upserted} changed, ${r.cancelled} cancelled` };
       } catch (err) {
-        return { error: `Luma sync failed: ${(err as Error).message}` };
+        return { error: `luma sync failed: ${(err as Error).message}` };
       }
     }
     default:
-      return { error: "Unknown action." };
+      return { error: "unknown action" };
   }
 }
 
@@ -97,7 +97,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
         </div>
         <Form method="post" action="/logout">
           <Button type="submit" variant="ghost" className="whitespace-nowrap px-2 py-1 text-sm">
-            Sign out
+            sign out
           </Button>
         </Form>
       </header>
@@ -106,8 +106,8 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
       {actionData && "ok" in actionData && <Notice>{actionData.ok}</Notice>}
 
       <section>
-        <SectionTitle>Your shifts</SectionTitle>
-        {shifts.length === 0 && <p className="text-muted">Nothing booked. Go claim something.</p>}
+        <SectionTitle>your shifts</SectionTitle>
+        {shifts.length === 0 && <p className="text-muted">nothing yet :)</p>}
         <ul>
           {shifts.map((s) => (
             <li key={s.id} className="border-b border-faint py-2">
@@ -124,32 +124,32 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
       </section>
 
       <section>
-        <SectionTitle>Phone calendar</SectionTitle>
-        <p className="mb-2 text-muted">Subscribe once and your shifts show up in Google Calendar or Apple Calendar automatically.</p>
+        <SectionTitle>phone calendar</SectionTitle>
+        <p className="mb-2 text-muted">subscribe once and your shifts show up in google calendar or apple calendar on their own &lt;3</p>
         <div className="flex flex-col gap-2">
-          <a href={icsUrl.replace(/^https?:/, "webcal:")} className="border-2 border-ink px-3 py-2 text-center font-bold uppercase hover:bg-ink hover:text-paper">
-            Subscribe to my shifts
+          <a href={icsUrl.replace(/^https?:/, "webcal:")} className="rounded-lg border border-ink px-3 py-2 text-center text-lg font-bold hover:bg-ink hover:text-paper">
+            subscribe to my shifts
           </a>
-          <a href={icsAllUrl.replace(/^https?:/, "webcal:")} className="border-2 border-muted px-3 py-2 text-center font-bold uppercase text-muted hover:border-ink hover:text-ink">
-            Subscribe to everyone's shifts
+          <a href={icsAllUrl.replace(/^https?:/, "webcal:")} className="rounded-lg border border-faint px-3 py-2 text-center text-lg font-bold text-muted hover:border-ink hover:text-ink">
+            subscribe to everyone's shifts
           </a>
           <details className="text-sm text-muted">
-            <summary className="cursor-pointer">Feed URLs, for Google Calendar on the web</summary>
+            <summary className="cursor-pointer">feed urls, for google calendar on the web</summary>
             <code className="mt-1 block break-all">{icsUrl}</code>
             <code className="mt-1 block break-all">{icsAllUrl}</code>
-            <p className="mt-1">Google Calendar → Other calendars → From URL. Keep these private, they are your access keys.</p>
+            <p className="mt-1">google calendar → other calendars → from url. keep these private, they're your keys!</p>
           </details>
         </div>
       </section>
 
       {admin && (
         <section>
-          <SectionTitle>Luma</SectionTitle>
+          <SectionTitle>luma</SectionTitle>
           <Form method="post" className="flex items-center justify-between gap-3">
             <input type="hidden" name="intent" value="sync" />
-            <span className="text-muted">Last sync: {admin.lastSync ? fmtDateTime(admin.lastSync) : "never"}</span>
-            <Button type="submit" variant="secondary" disabled={busy} className="px-3 py-1 text-sm">
-              Sync now
+            <span className="text-muted">last sync: {admin.lastSync ? fmtDateTime(admin.lastSync) : "never"}</span>
+            <Button type="submit" variant="secondary" disabled={busy} className="whitespace-nowrap px-3 py-1 text-sm">
+              sync now
             </Button>
           </Form>
         </section>
@@ -157,14 +157,14 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
       {admin && (
         <section>
-          <SectionTitle>Who can sign in</SectionTitle>
+          <SectionTitle>the team</SectionTitle>
           <ul className="mb-4">
             {admin.users.map((u) => (
               <li key={u.id} className={`flex items-center justify-between gap-2 border-b border-faint py-2 ${u.active ? "" : "opacity-50"}`}>
                 <div className="min-w-0">
                   <div className="truncate text-xl font-semibold">{u.name ?? u.email}</div>
                   <div className="truncate text-sm text-muted">
-                    {u.email} · {u.last_login_at ? "signed in" : "never signed in"}
+                    {u.email} · {u.last_login_at ? "signed in" : "hasn't signed in yet"}
                   </div>
                 </div>
                 {u.id !== me.id && (
@@ -174,14 +174,14 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
                       <input type="hidden" name="user_id" value={u.id} />
                       <input type="hidden" name="role" value={u.role === "admin" ? "staff" : "admin"} />
                       <Button type="submit" variant="ghost" className="px-2 py-1 text-xs" disabled={busy}>
-                        {u.role === "admin" ? "Admin ✓" : "Staff"}
+                        {u.role === "admin" ? "admin ✓" : "staff"}
                       </Button>
                     </Form>
                     <Form method="post">
                       <input type="hidden" name="intent" value="toggle_active" />
                       <input type="hidden" name="user_id" value={u.id} />
                       <Button type="submit" variant="ghost" className="px-2 py-1 text-xs" disabled={busy}>
-                        {u.active ? "Remove" : "Restore"}
+                        {u.active ? "remove" : "restore"}
                       </Button>
                     </Form>
                   </div>
@@ -189,25 +189,25 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
               </li>
             ))}
           </ul>
-          <Form method="post" className="flex flex-col gap-3 border-2 border-ink p-3">
+          <Form method="post" className="card flex flex-col gap-3 p-3">
             <input type="hidden" name="intent" value="add_user" />
-            <div className="font-bold uppercase">Add someone</div>
-            <Field label="Google email">
+            <div className="text-xl font-bold">add someone +</div>
+            <Field label="google email">
               <input type="email" name="email" required placeholder="name@gmail.com" />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Name (optional)">
+              <Field label="name (optional)">
                 <input name="name" />
               </Field>
-              <Field label="Role">
+              <Field label="role">
                 <select name="role" defaultValue="staff">
-                  <option value="staff">Staff</option>
-                  <option value="admin">Admin</option>
+                  <option value="staff">staff</option>
+                  <option value="admin">admin</option>
                 </select>
               </Field>
             </div>
             <Button type="submit" disabled={busy}>
-              Add
+              add
             </Button>
           </Form>
         </section>

@@ -1,8 +1,8 @@
-# tiat staff
+# staff.tiat
 
 Who is opening, who is working, what still needs someone. A small shift board for
 [tiat](https://www.tiat.place) that pulls events from the public
-[Luma calendar](https://luma.com/tiat), lets staff claim slots, and publishes
+[Luma calendar](https://luma.com/tiat), lets staff sign up for slots, and publishes
 everyone's shifts as a calendar feed you can subscribe to on your phone.
 
 - Sign in with Google, restricted to an allowlist admins manage in the app.

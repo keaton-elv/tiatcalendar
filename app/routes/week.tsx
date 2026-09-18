@@ -7,7 +7,7 @@ import { staffing } from "~/lib/staffing";
 import { addDays, dayKey, fmtDayHeading, fmtRange, todayKey } from "~/lib/time";
 
 export function meta() {
-  return [{ title: "tiat staff · week" }];
+  return [{ title: "staff.tiat" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -46,32 +46,32 @@ export default function Week({ loaderData }: Route.ComponentProps) {
       <h1 className="sr-only">{needsOnly ? "Events that need staff" : "This week"}</h1>
       {days.length === 0 && (
         <p className="mt-8 text-center text-muted">
-          {needsOnly ? "Everything in the next " + daysAhead + " days is staffed." : "Nothing in the next " + daysAhead + " days."}
+          {needsOnly ? `everything in the next ${daysAhead} days is covered!! <3` : `nothing on the calendar for the next ${daysAhead} days :)`}
         </p>
       )}
       {days.map((day) => (
         <section key={day.key} className="mb-6">
-          <h2 className="mb-1 border-b-2 border-ink pb-1 text-xl font-bold uppercase tracking-wide">
-            {day.isToday ? <span className="hl">Today</span> : day.heading}
+          <h2 className="mb-2 text-2xl font-bold">
+            {day.isToday ? <span className="hl">today</span> : day.heading}
             {day.isToday && <span className="ml-2 font-normal text-muted">{day.heading}</span>}
           </h2>
-          <ul>
+          <ul className="flex flex-col gap-2">
             {day.events.map((e) => (
-              <li key={e.id} className="border-b border-faint">
-                <Link to={`/events/${e.id}`} className="flex items-start gap-3 py-3 hover:bg-faint">
-                  <span className="w-24 shrink-0 pt-0.5 text-muted">{fmtRange(e.start_at, e.end_at)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block break-words text-xl font-semibold leading-tight ${e.status === "cancelled" ? "line-through text-muted" : ""}`}>
-                      {e.title}
-                    </span>
-                    <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-                      {e.source === "manual" && <span className="border border-muted px-1 uppercase">manual</span>}
-                      {e.staff.length > 0 && (
-                        <span>{e.staff.map((s) => (s.user_id === me.id ? "you" : s.name.split(" ")[0])).join(", ")}</span>
-                      )}
-                    </span>
+              <li key={e.id}>
+                <Link to={`/events/${e.id}`} className="card block px-4 py-3 transition-shadow hover:shadow-[0_4px_12px_rgba(238,255,66,0.5)]">
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="text-muted">{fmtRange(e.start_at, e.end_at)}</span>
+                    <Pill needed={e.needed} claimed={e.staff.length} status={e.status} />
                   </span>
-                  <span className="shrink-0"><Pill needed={e.needed} claimed={e.staff.length} status={e.status} /></span>
+                  <span className={`mt-1 block break-words text-xl font-semibold leading-tight ${e.status === "cancelled" ? "line-through text-muted" : ""}`}>
+                    {e.title}
+                  </span>
+                  <span className="mt-2 flex flex-wrap items-center gap-2 text-muted">
+                    {e.source === "manual" && <span className="tag">not on luma</span>}
+                    {e.staff.length > 0 && (
+                      <span>{e.staff.map((s) => (s.user_id === me.id ? "you" : s.name.split(" ")[0])).join(" + ")}</span>
+                    )}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -81,7 +81,7 @@ export default function Week({ loaderData }: Route.ComponentProps) {
       {daysAhead < 90 && (
         <div className="mt-4 text-center">
           <Link to={more} className="underline">
-            Show {Math.min(90, daysAhead + 14)} days
+            show {Math.min(90, daysAhead + 14)} days →
           </Link>
         </div>
       )}

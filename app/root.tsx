@@ -25,7 +25,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>tiat staff</title>
+        <title>staff.tiat</title>
         <Meta />
         <Links />
       </head>
@@ -57,10 +57,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   return (
     <main className="mx-auto max-w-md p-6">
-      <h1 className="text-4xl font-bold uppercase">{message}</h1>
+      <h1 className="text-4xl font-bold">{message.toLowerCase()}</h1>
       <p className="mt-2 text-muted">{details}</p>
       <a href="/" className="mt-6 inline-block underline">
-        Back to the week
+        ← back to the week
       </a>
       {stack && (
         <pre className="mt-6 overflow-x-auto border border-line p-3 text-xs">

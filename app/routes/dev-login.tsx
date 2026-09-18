@@ -32,7 +32,7 @@ export async function action({ request }: Route.ActionArgs) {
 export default function DevLogin({ loaderData }: Route.ComponentProps) {
   return (
     <main className="mx-auto max-w-md p-6">
-      <h1 className="text-3xl font-bold uppercase">Dev login</h1>
+      <h1 className="text-3xl font-bold">dev login</h1>
       <p className="mb-4 text-muted">Creates the user if it does not exist. Local only.</p>
       <Form method="post" className="flex flex-col gap-3">
         <Field label="Email">

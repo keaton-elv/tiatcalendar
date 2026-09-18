@@ -2,51 +2,88 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import type { Route } from "./+types/app-layout";
 import { userContext } from "~/context";
 import { loginRedirect } from "~/lib/auth.server";
+import { listEvents } from "~/lib/events.server";
+import { staffing } from "~/lib/staffing";
+import { addDays, dayKey, fmtTime, todayKey } from "~/lib/time";
 
 const requireUser: Route.MiddlewareFunction = ({ request, context }) => {
   if (!context.get(userContext)) loginRedirect(request);
 };
 export const middleware: Route.MiddlewareFunction[] = [requireUser];
 
-export function loader({ context }: Route.LoaderArgs) {
+const WEEKDAY = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+export async function loader({ context }: Route.LoaderArgs) {
   const user = context.get(userContext)!;
-  return { user: { id: user.id, name: user.name ?? user.email, role: user.role } };
+  const now = new Date();
+  const today = todayKey();
+  const upcoming = await listEvents(now.toISOString(), addDays(now, 14).toISOString());
+  const gaps = upcoming
+    .filter((e) => e.status === "active" && ["none", "partial"].includes(staffing(e.needed, e.staff.length).state))
+    .map((e) => {
+      const key = dayKey(e.start_at);
+      const [y, m, d] = key.split("-").map(Number);
+      const day = key === today ? "today" : `${WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${m}/${d}`;
+      return { id: e.id, label: `${day} ${fmtTime(e.start_at)} ${e.title}` };
+    });
+  return { user: { id: user.id, name: user.name ?? user.email, role: user.role }, gaps };
 }
 
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
   const { pathname, search } = useLocation();
   const needs = pathname === "/" && new URLSearchParams(search).get("needs") === "1";
-  const item = (active: boolean) =>
-    `flex flex-1 items-center justify-center py-3 text-lg uppercase tracking-wide ${active ? "font-bold" : ""}`;
+  const item = "flex flex-1 items-center justify-center py-3 text-xl";
+  const { gaps } = loaderData;
+  const ticker = gaps.length ? gaps : [{ id: "", label: "everything is covered for the next two weeks <3" }];
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-4 py-3">
-        <Link to="/" className="text-2xl font-bold uppercase leading-none">
-          tiat <span className="hl">staff</span>
-        </Link>
-        <Link
-          to="/events/new"
-          className="border-2 border-ink px-3 py-1 text-lg font-bold uppercase leading-tight hover:bg-ink hover:text-paper"
-        >
-          + Event
-        </Link>
-      </header>
+    <div className="flex min-h-dvh flex-col">
+      <div className="marquee bg-yellow text-lg" aria-hidden="true">
+        <div className="marquee-track">
+          {[0, 1].map((rep) => (
+            <span key={rep}>
+              {ticker.map((g, i) => (
+                <span key={`${rep}-${i}`} className="mx-6">
+                  {gaps.length ? <span className="font-bold">needs someone:</span> : null}{" "}
+                  {g.id ? (
+                    <Link to={`/events/${g.id}`} className="underline">
+                      {g.label}
+                    </Link>
+                  ) : (
+                    g.label
+                  )}
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
 
-      <main className="flex-1 px-4 pb-24 pt-4">
-        <Outlet context={loaderData.user} />
-      </main>
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-4 py-3">
+          <Link to="/" className="text-2xl font-bold leading-none">
+            staff.<span className="hl">tiat</span>
+          </Link>
+          <Link to="/events/new" className="rounded-lg border border-ink px-3 py-1 text-lg font-bold leading-tight hover:bg-ink hover:text-paper">
+            + event
+          </Link>
+        </header>
+
+        <main className="flex-1 px-4 pb-24 pt-4">
+          <Outlet context={loaderData.user} />
+        </main>
+      </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper">
         <div className="mx-auto flex max-w-md">
-          <NavLink to="/" end className={item(pathname === "/" && !needs)}>
-            <span className={pathname === "/" && !needs ? "hl" : ""}>Week</span>
+          <NavLink to="/" end className={item}>
+            <span className={pathname === "/" && !needs ? "hl font-bold" : ""}>week</span>
           </NavLink>
-          <Link to="/?needs=1" className={item(needs)}>
-            <span className={needs ? "hl" : ""}>Needs staff</span>
+          <Link to="/?needs=1" className={item}>
+            <span className={needs ? "hl font-bold" : ""}>needs staff</span>
           </Link>
-          <NavLink to="/me" className={({ isActive }) => item(isActive)}>
-            {({ isActive }) => <span className={isActive ? "hl" : ""}>Me</span>}
+          <NavLink to="/me" className={item}>
+            {({ isActive }) => <span className={isActive ? "hl font-bold" : ""}>me</span>}
           </NavLink>
         </div>
       </nav>
