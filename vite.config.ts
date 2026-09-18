@@ -12,4 +12,8 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  server: {
+    // iOS Safari caches Vite's dev modules aggressively, which makes stale CSS win over fresh CSS after a pull.
+    headers: { "Cache-Control": "no-store" },
+  },
 });
