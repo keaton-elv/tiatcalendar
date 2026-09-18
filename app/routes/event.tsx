@@ -159,7 +159,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
           {actionData && "error" in actionData && <p className="mb-2 font-bold">{actionData.error}</p>}
           <Form method="post" className="flex flex-col gap-3">
             <input type="hidden" name="intent" value="claim" />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Arrive">
                 <input type="datetime-local" name="start" defaultValue={isoToZonedInput(mine?.start_at ?? event.start_at)} required />
               </Field>
