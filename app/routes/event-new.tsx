@@ -26,7 +26,7 @@ export default function NewEvent({ loaderData, actionData }: Route.ComponentProp
   return (
     <div>
       <h1 className="mb-1 text-3xl font-semibold">new event +</h1>
-      <p className="mb-4 text-muted">for anything that isn't on luma: installs, private viewings, cleanup days, etc</p>
+      <p className="mb-4 text-muted">for anything not on luma</p>
       <EventForm
         values={{ title: "", date: loaderData.today, start: "18:00", end: "21:00", needed: 1, location: "151 powell", description: "" }}
         error={actionData?.error}
