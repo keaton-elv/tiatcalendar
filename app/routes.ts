@@ -13,6 +13,7 @@ export default [
   route("auth/google", "routes/auth-google.tsx"),
   route("auth/callback", "routes/auth-callback.tsx"),
   route("dev/login", "routes/dev-login.tsx"),
+  route("shifts/:id.ics", "routes/shift-ics.tsx"),
   route("ics/:token.ics", "routes/ics-mine.tsx"),
   route("ics/:token/all.ics", "routes/ics-all.tsx"),
 ] satisfies RouteConfig;

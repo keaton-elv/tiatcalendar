@@ -1,5 +1,6 @@
 import { Form, Link, redirect, useNavigation } from "react-router";
 import type { Route } from "./+types/event";
+import { AddToCalendar } from "~/components/add-to-calendar";
 import { Button, Field, LinkButton, Notice, Pill, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { claim, deleteManualEvent, getEvent, setNeeded, unclaim } from "~/lib/events.server";
@@ -170,6 +171,21 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
       {event.status === "active" && (
         <section className="mt-6">
           <SectionTitle>{mine ? "your shift" : "sign up"}</SectionTitle>
+          {mine && (
+            <div className="mb-3">
+              <AddToCalendar
+                shift={{
+                  id: mine.id,
+                  title: event.title,
+                  start: mine.start_at ?? event.start_at,
+                  end: mine.end_at ?? event.end_at,
+                  note: mine.note,
+                  location: event.location,
+                  eventUrl: event.url,
+                }}
+              />
+            </div>
+          )}
           {actionData && "error" in actionData && (
             <div className="mb-3">
               <Notice tone="error">{actionData.error}</Notice>

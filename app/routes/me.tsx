@@ -1,5 +1,6 @@
 import { Form, Link, useNavigation } from "react-router";
 import type { Route } from "./+types/me";
+import { AddToCalendar } from "~/components/add-to-calendar";
 import { Button, Field, Notice, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { createUser, requireAdmin } from "~/lib/auth.server";
@@ -36,6 +37,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       start: s.start_at ?? s.event.start_at,
       end: s.end_at ?? s.event.end_at,
       note: s.note,
+      location: s.event.location,
+      eventUrl: s.event.url,
     })),
     icsUrl: `${origin}/ics/${user.ics_token}.ics`,
     icsAllUrl: `${origin}/ics/${user.ics_token}/all.ics`,
@@ -140,14 +143,21 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
                   {s.note && <> · “{s.note}”</>}
                 </div>
               </Link>
+              {s.status === "active" && (
+                <div className="mt-1">
+                  <AddToCalendar shift={s} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
       </section>
 
       <section>
-        <SectionTitle>phone calendar</SectionTitle>
-        <p className="mb-3 text-muted">sync with apple or google calendar. subscribe once and it stays up to date.</p>
+        <SectionTitle>calendar feeds</SectionTitle>
+        <p className="mb-3 text-muted">
+          or subscribe once and every shift shows up on its own. apple opens right in calendar; google needs the url pasted in on the web.
+        </p>
         <div className="flex flex-col gap-3">
           {[
             { label: "my shifts", url: icsUrl },
@@ -160,10 +170,12 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
                   apple
                 </a>
                 <a
-                  href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feed.url)}`}
+                  href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl"
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => navigator.clipboard?.writeText(feed.url).catch(() => {})}
                   className="rounded-md border border-ink px-3 py-1 font-semibold hover:bg-ink hover:text-paper"
+                  title="copies the url, then opens google calendar's add-by-url page"
                 >
                   google
                 </a>
@@ -171,7 +183,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
             </div>
           ))}
           <details className="text-sm text-muted">
-            <summary className="cursor-pointer">feed urls, if you'd rather paste them</summary>
+            <summary className="cursor-pointer">feed urls (the google button copies yours)</summary>
             <code className="mt-1 block break-all">{icsUrl}</code>
             <code className="mt-1 block break-all">{icsAllUrl}</code>
             <p className="mt-1">keep these private, they're your keys! google checks feeds a few times a day, apple more often.</p>

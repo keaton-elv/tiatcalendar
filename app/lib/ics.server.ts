@@ -1,11 +1,35 @@
-import { db, type User } from "./db.server";
-import { listShifts, type MyShift } from "./events.server";
+import { icsStamp as stamp } from "./calendar-links";
+import { db, type Event, type User } from "./db.server";
+import { listShifts, type MyShift, type Staffer } from "./events.server";
 
 /** Resolves a feed token to its (active) user, or 404s. Tokens are per-user secrets. */
 export async function userByIcsToken(token: string): Promise<User> {
   const user = await db().prepare("SELECT * FROM users WHERE ics_token = ?1 AND active = 1").bind(token).first<User>();
   if (!user) throw new Response("Not found", { status: 404 });
   return user;
+}
+
+/** One assignment with its event, for a single-shift download. */
+export async function getShift(assignmentId: string): Promise<MyShift | null> {
+  const row = await db()
+    .prepare(
+      `SELECT a.id, a.event_id, a.user_id, COALESCE(u.name, u.email) AS name, u.email, a.start_at, a.end_at, a.note
+       FROM assignments a JOIN users u ON u.id = a.user_id WHERE a.id = ?1`,
+    )
+    .bind(assignmentId)
+    .first<Staffer & { event_id: string }>();
+  if (!row) return null;
+  const event = await db().prepare("SELECT * FROM events WHERE id = ?1").bind(row.event_id).first<Event>();
+  return event ? { ...row, event } : null;
+}
+
+/** A downloadable .ics with just one shift; tapping it on a phone opens the native "add to calendar" sheet. */
+export function shiftDownload(request: Request, shift: MyShift): Response {
+  const body = shiftsToIcs([shift], "tiat shift", true, new URL(request.url).origin);
+  const filename = `tiat-${shift.event.title.replace(/[^\w]+/g, "-").toLowerCase().slice(0, 40)}.ics`;
+  return new Response(body, {
+    headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}"` },
+  });
 }
 
 /** Builds the HTTP response for a feed of the last 90 days onward. */
@@ -17,10 +41,6 @@ export async function icsResponse(request: Request, opts: { userId?: string; cal
 
 function esc(s: string): string {
   return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
-}
-
-function stamp(iso: string): string {
-  return iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 
 const enc = new TextEncoder();
