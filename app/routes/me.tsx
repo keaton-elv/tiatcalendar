@@ -155,9 +155,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
 
       <section>
         <SectionTitle>calendar feeds</SectionTitle>
-        <p className="mb-3 text-muted">
-          or subscribe once and every shift shows up on its own. apple opens right in calendar; google needs the url pasted in on the web.
-        </p>
+        <p className="mb-3 text-muted">subscribe once, every shift shows up on its own</p>
         <div className="flex flex-col gap-3">
           {[
             { label: "my shifts", url: icsUrl },
@@ -250,7 +248,6 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
                 <option value="admin">admin</option>
               </select>
             </Field>
-            <p className="text-sm text-muted">they pick their own name after signing in</p>
             <Button type="submit" disabled={busy}>
               add
             </Button>
