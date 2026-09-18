@@ -1,6 +1,7 @@
 import { icsStamp as stamp } from "./calendar-links";
 import { db, type Event, type User } from "./db.server";
 import { listShifts, type MyShift, type Staffer } from "./events.server";
+import { fmtRange } from "./time";
 
 /** Resolves a feed token to its (active) user, or 404s. Tokens are per-user secrets. */
 export async function userByIcsToken(token: string): Promise<User> {
@@ -64,7 +65,46 @@ function fold(line: string): string {
   return out.join("\r\n");
 }
 
-/** Builds an iCalendar feed of shifts. `personal` omits the staffer's name from titles. */
+type FeedEntry = { uid: string; title: string; start: string; end: string; description: string; location: string | null; url: string; cancelled: boolean };
+
+/** One entry per shift, titled with the event. */
+function personalEntries(shifts: MyShift[], origin: string): FeedEntry[] {
+  return shifts.map((s) => ({
+    uid: `${s.id}@tiat-staff`,
+    title: s.event.title,
+    start: s.start_at ?? s.event.start_at,
+    end: s.end_at ?? s.event.end_at,
+    description: [s.note, s.event.url, `${origin}/events/${s.event.id}`].filter(Boolean).join("\n"),
+    location: s.event.location,
+    url: `${origin}/events/${s.event.id}`,
+    cancelled: s.event.status === "cancelled",
+  }));
+}
+
+/** One entry per event, with everyone working it in the title and their times in the description. */
+function teamEntries(shifts: MyShift[], origin: string): FeedEntry[] {
+  const byEvent = new Map<string, MyShift[]>();
+  for (const s of shifts) byEvent.set(s.event.id, [...(byEvent.get(s.event.id) ?? []), s]);
+  return [...byEvent.values()].map((group) => {
+    const event = group[0].event;
+    const people = group.map((s) => {
+      const times = s.start_at || s.end_at ? ` (${fmtRange(s.start_at ?? event.start_at, s.end_at ?? event.end_at)})` : "";
+      return `${s.name}${times}${s.note ? `: ${s.note}` : ""}`;
+    });
+    return {
+      uid: `${event.id}@tiat-staff-team`,
+      title: `${event.title} · ${group.map((s) => s.name.split(" ")[0]).join(" + ")}`,
+      start: event.start_at,
+      end: event.end_at,
+      description: [...people, event.url, `${origin}/events/${event.id}`].filter(Boolean).join("\n"),
+      location: event.location,
+      url: `${origin}/events/${event.id}`,
+      cancelled: event.status === "cancelled",
+    };
+  });
+}
+
+/** Builds an iCalendar feed of shifts. `personal` gives one entry per shift; otherwise one per event with everyone on it. */
 export function shiftsToIcs(shifts: MyShift[], calName: string, personal: boolean, origin: string): string {
   const lines = [
     "BEGIN:VCALENDAR",
@@ -76,21 +116,17 @@ export function shiftsToIcs(shifts: MyShift[], calName: string, personal: boolea
     "X-PUBLISHED-TTL:PT15M",
   ];
   const now = stamp(new Date().toISOString());
-  for (const s of shifts) {
-    const start = s.start_at ?? s.event.start_at;
-    const end = s.end_at ?? s.event.end_at;
-    const title = personal ? s.event.title : `${s.name}: ${s.event.title}`;
-    const desc = [s.note, s.event.url, `${origin}/events/${s.event.id}`].filter(Boolean).join("\n");
+  for (const e of personal ? personalEntries(shifts, origin) : teamEntries(shifts, origin)) {
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${s.id}@tiat-staff`,
+      `UID:${e.uid}`,
       `DTSTAMP:${now}`,
-      `DTSTART:${stamp(start)}`,
-      `DTEND:${stamp(end)}`,
-      `SUMMARY:${esc(s.event.status === "cancelled" ? `CANCELLED: ${title}` : title)}`,
-      `DESCRIPTION:${esc(desc)}`,
-      `URL:${origin}/events/${s.event.id}`,
-      ...(s.event.location ? [`LOCATION:${esc(s.event.location)}`] : []),
+      `DTSTART:${stamp(e.start)}`,
+      `DTEND:${stamp(e.end)}`,
+      `SUMMARY:${esc(e.cancelled ? `CANCELLED: ${e.title}` : e.title)}`,
+      `DESCRIPTION:${esc(e.description)}`,
+      `URL:${e.url}`,
+      ...(e.location ? [`LOCATION:${esc(e.location)}`] : []),
       "END:VEVENT",
     );
   }
