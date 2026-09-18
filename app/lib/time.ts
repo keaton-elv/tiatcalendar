@@ -1,21 +1,29 @@
 // Shared by server and client. All storage is UTC ISO strings; all display is gallery-local.
 export const TZ = "America/Los_Angeles";
 
-const partsFmt = new Intl.DateTimeFormat("en-US", {
-  timeZone: TZ,
-  hourCycle: "h23",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
+const partsFmts = new Map<string, Intl.DateTimeFormat>();
+
+function partsFmt(tz: string): Intl.DateTimeFormat {
+  let fmt = partsFmts.get(tz);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    partsFmts.set(tz, fmt);
+  }
+  return fmt;
+}
 
 function zonedParts(d: Date, tz = TZ) {
-  const fmt = tz === TZ ? partsFmt : new Intl.DateTimeFormat("en-US", { ...partsFmt.resolvedOptions(), timeZone: tz } as Intl.DateTimeFormatOptions);
   const out: Record<string, number> = {};
-  for (const p of fmt.formatToParts(d)) {
+  for (const p of partsFmt(tz).formatToParts(d)) {
     if (p.type !== "literal") out[p.type] = Number(p.value);
   }
   if (out.hour === 24) out.hour = 0;
@@ -55,13 +63,12 @@ export function todayKey(): string {
   return dayKey(new Date());
 }
 
+const headingFmt = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", month: "short", day: "numeric" });
+
+/** "friday sep 18" for a YYYY-MM-DD day key. */
 export function fmtDayHeading(key: string): string {
-  const [y, m, d] = key.split("-").map(Number);
   const noon = new Date(zonedInputToIso(`${key}T12:00`));
-  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long" }).format(noon);
-  const month = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short" }).format(noon);
-  void y; void m;
-  return `${weekday.toLowerCase()} ${month.toLowerCase()} ${d}`;
+  return headingFmt.format(noon).replace(",", "").toLowerCase();
 }
 
 export function fmtTime(iso: string): string {

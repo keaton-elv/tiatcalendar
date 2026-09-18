@@ -4,6 +4,8 @@ import { userContext } from "./context";
 import { getUserFromRequest } from "./lib/auth.server";
 import "./app.css";
 
+export const meta: Route.MetaFunction = () => [{ title: "staff.tiat" }];
+
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
@@ -25,7 +27,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>staff.tiat</title>
         <Meta />
         <Links />
       </head>
@@ -44,12 +45,12 @@ export default function App() {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let message = "Something broke";
-  let details = "An unexpected error occurred.";
+  let details = "an unexpected error occurred";
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
     message = error.status === 404 ? "Not found" : `Error ${error.status}`;
-    details = error.status === 404 ? "That page does not exist." : error.statusText || details;
+    details = error.status === 404 ? "that page doesn't exist" : (typeof error.data === "string" && error.data) || error.statusText || details;
   } else if (import.meta.env.DEV && error instanceof Error) {
     details = error.message;
     stack = error.stack;

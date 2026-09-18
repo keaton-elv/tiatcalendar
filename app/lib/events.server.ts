@@ -68,7 +68,7 @@ export async function unclaim(eventId: string, userId: string) {
 }
 
 export async function setNeeded(eventId: string, needed: number) {
-  const n = Math.max(1, Math.min(20, Math.floor(needed)));
+  const n = Number.isFinite(needed) ? Math.max(1, Math.min(20, Math.floor(needed))) : 1;
   await db().prepare("UPDATE events SET needed = ?1, updated_at = ?2 WHERE id = ?3").bind(n, nowIso(), eventId).run();
 }
 

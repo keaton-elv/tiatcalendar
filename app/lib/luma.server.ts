@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { db, getMeta, newId, nowIso, setMeta } from "./db.server";
-import { zonedInputToIso } from "./time";
+import { TZ, zonedInputToIso } from "./time";
 
 export type IcsEvent = {
   uid: string;
@@ -23,7 +23,8 @@ function unfold(text: string): string[] {
 }
 
 function unescapeText(v: string): string {
-  return v.replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\;/g, ";").replace(/\\\\/g, "\\");
+  // single pass, so an escaped backslash followed by "n" is not mistaken for a newline
+  return v.replace(/\\([\\;,nN])/g, (_, c: string) => (c === "n" || c === "N" ? "\n" : c));
 }
 
 function parseLine(line: string): { name: string; params: Record<string, string>; value: string } | null {
@@ -49,7 +50,11 @@ export function icsDateToIso(value: string, params: Record<string, string>): str
   if (!m) throw new Error(`Bad ICS date: ${value}`);
   const local = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] ?? "00"}`;
   if (m[7] === "Z") return new Date(local + "Z").toISOString();
-  return zonedInputToIso(local, params.TZID || "America/Los_Angeles");
+  try {
+    return zonedInputToIso(local, params.TZID || TZ);
+  } catch {
+    return zonedInputToIso(local, TZ); // unknown TZID: assume gallery time rather than dropping the event
+  }
 }
 
 export function parseIcs(text: string): IcsEvent[] {
@@ -68,7 +73,7 @@ export function parseIcs(text: string): IcsEvent[] {
         const description = cur.DESCRIPTION ? unescapeText(cur.DESCRIPTION.value) : null;
         const locationRaw = cur.LOCATION ? unescapeText(cur.LOCATION.value) : null;
         const urlFromDesc = description?.match(/https?:\/\/(?:www\.)?(?:lu\.ma|luma\.com)\/\S+/)?.[0] ?? null;
-        const url = cur.URL?.value || urlFromDesc || (locationRaw?.startsWith("http") ? locationRaw : null);
+        const url = [cur.URL?.value, urlFromDesc, locationRaw].find((u) => u && /^https?:\/\//i.test(u)) ?? null;
         events.push({
           uid: cur.UID.value,
           title: unescapeText(cur.SUMMARY.value).trim(),
@@ -109,7 +114,10 @@ const KEEP_PAST_DAYS = 60;
 export async function syncLuma(): Promise<{ upserted: number; cancelled: number; total: number }> {
   const res = await fetch(env.LUMA_ICS_URL, { headers: { "User-Agent": "tiat-staff/1.0" } });
   if (!res.ok) throw new Error(`Luma feed returned ${res.status}`);
-  const all = parseIcs(await res.text());
+  const text = await res.text();
+  const all = parseIcs(text);
+  // A truncated or empty feed must not cancel every upcoming event.
+  if (all.length === 0 || !text.includes("END:VCALENDAR")) throw new Error("Luma feed looks empty or truncated; leaving the database untouched");
 
   const cutoff = new Date(Date.now() - KEEP_PAST_DAYS * 86_400_000).toISOString();
   const recent = all.filter((e) => e.end >= cutoff);

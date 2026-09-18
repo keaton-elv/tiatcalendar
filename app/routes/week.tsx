@@ -2,7 +2,6 @@ import { Link, useOutletContext } from "react-router";
 import type { Route } from "./+types/week";
 import { Pill } from "~/components/ui";
 import { listEvents, type EventWithStaff } from "~/lib/events.server";
-import { syncLumaIfStale } from "~/lib/luma.server";
 import { staffing } from "~/lib/staffing";
 import { addDays, dayKey, fmtDayHeading, fmtRange, todayKey } from "~/lib/time";
 
@@ -11,8 +10,6 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await syncLumaIfStale();
-
   const url = new URL(request.url);
   const needsOnly = url.searchParams.get("needs") === "1";
   const daysAhead = Math.min(90, Math.max(7, Number(url.searchParams.get("days") ?? 14) || 14));
@@ -58,7 +55,7 @@ export default function Week({ loaderData }: Route.ComponentProps) {
           <ul className="flex flex-col gap-2">
             {day.events.map((e) => (
               <li key={e.id}>
-                <Link to={`/events/${e.id}`} className="card block px-4 py-3 transition-[border-color,box-shadow] hover:border-ink hover:shadow-[0_4px_12px_rgba(238,255,66,0.4)]">
+                <Link to={`/events/${e.id}`} className="card block px-4 py-3 transition-[border-color,box-shadow] hover:border-mid hover:shadow-[0_4px_12px_rgba(238,255,66,0.4)]">
                   <span className="flex items-center justify-between gap-3">
                     <span className="text-muted">{fmtRange(e.start_at, e.end_at)}</span>
                     <Pill needed={e.needed} claimed={e.staff.length} status={e.status} />

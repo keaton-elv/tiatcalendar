@@ -17,9 +17,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const origin = new URL(request.url).origin;
   const shifts = await listShifts({ userId: user.id, fromIso: new Date(Date.now() - 6 * 3_600_000).toISOString() });
 
-  let admin: { users: User[]; lastSync: string | null } | null = null;
+  type Member = Pick<User, "id" | "email" | "name" | "role" | "active" | "last_login_at">;
+  let admin: { users: Member[]; lastSync: string | null } | null = null;
   if (user.role === "admin") {
-    const users = await db().prepare("SELECT * FROM users ORDER BY active DESC, role, COALESCE(name, email)").all<User>();
+    const users = await db()
+      .prepare("SELECT id, email, name, role, active, last_login_at FROM users ORDER BY active DESC, role, COALESCE(name, email)")
+      .all<Member>();
     admin = { users: users.results, lastSync: await lastLumaSync() };
   }
 

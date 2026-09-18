@@ -3,15 +3,19 @@ import type { Route } from "./+types/app-layout";
 import { userContext } from "~/context";
 import { loginRedirect } from "~/lib/auth.server";
 import { listEvents } from "~/lib/events.server";
+import { syncLumaIfStale } from "~/lib/luma.server";
 import { staffing } from "~/lib/staffing";
-import { addDays, dayKey, fmtTime, todayKey } from "~/lib/time";
+import { addDays, dayKey, fmtDayHeading, fmtTime, todayKey } from "~/lib/time";
 
 const requireUser: Route.MiddlewareFunction = ({ request, context }) => {
   if (!context.get(userContext)) loginRedirect(request);
 };
-export const middleware: Route.MiddlewareFunction[] = [requireUser];
+// Refresh Luma before any loader runs, so the marquee and the list agree.
+const freshLuma: Route.MiddlewareFunction = async () => {
+  await syncLumaIfStale();
+};
+export const middleware: Route.MiddlewareFunction[] = [requireUser, freshLuma];
 
-const WEEKDAY = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 export async function loader({ context }: Route.LoaderArgs) {
   const user = context.get(userContext)!;
@@ -22,8 +26,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     .filter((e) => e.status === "active" && ["none", "partial"].includes(staffing(e.needed, e.staff.length).state))
     .map((e) => {
       const key = dayKey(e.start_at);
-      const [y, m, d] = key.split("-").map(Number);
-      const day = key === today ? "today" : `${WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${m}/${d}`;
+      const day = key === today ? "today" : fmtDayHeading(key).replace(/^(\w{3})\w* /, "$1 ");
       return { id: e.id, label: `${day} ${fmtTime(e.start_at)} ${e.title}` };
     });
   return { user: { id: user.id, name: user.name ?? user.email, role: user.role }, gaps };
@@ -38,15 +41,15 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="marquee border-b border-line bg-yellow py-1.5 text-lg" aria-hidden="true">
+      <div className="marquee border-b border-line bg-yellow py-1.5 text-lg">
         <div className="marquee-track" style={{ animationDuration: `${Math.max(20, ticker.length * 10)}s` }}>
           {[0, 1].map((rep) => (
-            <div key={rep} className="marquee-half">
+            <div key={rep} className="marquee-half" aria-hidden={rep === 1}>
               {ticker.map((g, i) => (
                 <span key={`${rep}-${i}`} className="marquee-item">
                   {gaps.length ? <span className="font-semibold">needs someone:</span> : null}{" "}
                   {g.id ? (
-                    <Link to={`/events/${g.id}`} className="underline">
+                    <Link to={`/events/${g.id}`} className="underline" tabIndex={rep === 1 ? -1 : undefined}>
                       {g.label}
                     </Link>
                   ) : (

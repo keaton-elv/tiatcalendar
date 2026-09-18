@@ -1,5 +1,5 @@
 import { Form, useNavigation } from "react-router";
-import { Button, Field, LinkButton } from "~/components/ui";
+import { Button, Field, LinkButton, Notice } from "~/components/ui";
 
 export type EventFormValues = {
   title: string;
@@ -15,7 +15,7 @@ export function EventForm({ values, error, submitLabel, cancelTo }: { values: Ev
   const busy = useNavigation().state !== "idle";
   return (
     <Form method="post" className="flex flex-col gap-4">
-      {error && <p className="font-bold">{error}</p>}
+      {error && <Notice tone="error">{error}</Notice>}
       <Field label="title">
         <input name="title" defaultValue={values.title} required maxLength={200} autoFocus />
       </Field>

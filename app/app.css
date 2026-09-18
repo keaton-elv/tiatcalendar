@@ -6,6 +6,7 @@
   --color-ink: #111111;
   --color-line: #222222;
   --color-muted: #666666;
+  --color-mid: #999999;
   --color-faint: #eeeeee;
   --color-paper: #ffffff;
   --radius-card: 10px;
@@ -74,7 +75,7 @@ input[type="datetime-local"] {
 input:focus,
 select:focus,
 textarea:focus {
-  @apply border-ink;
+  @apply border-mid;
   box-shadow: 0 4px 12px rgba(238, 255, 66, 0.4);
 }
 
@@ -100,9 +101,6 @@ textarea:focus {
 }
 .marquee-item {
   padding-right: 3rem;
-}
-.marquee:hover .marquee-track {
-  animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
   .marquee-track { animation: none; }

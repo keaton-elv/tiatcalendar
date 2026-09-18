@@ -1,9 +1,8 @@
 import { Form, Link, redirect, useNavigation } from "react-router";
 import type { Route } from "./+types/event";
-import { Button, Field, LinkButton, Pill, SectionTitle } from "~/components/ui";
+import { Button, Field, LinkButton, Notice, Pill, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { claim, deleteManualEvent, getEvent, setNeeded, unclaim } from "~/lib/events.server";
-import { db } from "~/lib/db.server";
 import { fmtDateTime, fmtRange, fmtTime, isoToZonedInput, shiftIso, zonedInputToIso } from "~/lib/time";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -30,10 +29,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   switch (intent) {
     case "claim": {
+      if (event.status !== "active") return { error: "this event was cancelled on luma" };
       const start = String(form.get("start") ?? "");
       const end = String(form.get("end") ?? "");
-      const startIso = start ? zonedInputToIso(start) : null;
-      const endIso = end ? zonedInputToIso(end) : null;
+      let startIso: string | null;
+      let endIso: string | null;
+      try {
+        startIso = start ? zonedInputToIso(start) : null;
+        endIso = end ? zonedInputToIso(end) : null;
+      } catch {
+        return { error: "those times don't look right" };
+      }
       if (startIso && endIso && endIso <= startIso) return { error: "leave has to be after arrive!" };
       await claim(event.id, user.id, {
         start_at: startIso === event.start_at ? null : startIso,
@@ -52,7 +58,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
     case "needed": {
       if (user.role !== "admin") throw new Response("Forbidden", { status: 403 });
-      await setNeeded(event.id, Number(form.get("needed")));
+      const n = Number(form.get("needed"));
+      if (!Number.isFinite(n)) return { error: "needed has to be a number" };
+      await setNeeded(event.id, n);
       return { ok: true };
     }
     case "delete": {
@@ -61,13 +69,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       await deleteManualEvent(event.id);
       throw redirect("/");
     }
-    case "uncancel": {
-      if (user.role !== "admin") throw new Response("Forbidden", { status: 403 });
-      await db().prepare("UPDATE events SET status = 'active' WHERE id = ?1").bind(event.id).run();
-      return { ok: true };
-    }
     default:
-      return { error: "Unknown action." };
+      return { error: "unknown action" };
   }
 }
 
@@ -154,10 +157,24 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
         </ul>
       </section>
 
+      {event.status === "cancelled" && mine && (
+        <section className="mt-6">
+          <Form method="post">
+            <Button type="submit" name="intent" value="unclaim" variant="danger" disabled={busy}>
+              remove me
+            </Button>
+          </Form>
+        </section>
+      )}
+
       {event.status === "active" && (
         <section className="mt-6">
           <SectionTitle>{mine ? "your shift" : "sign up"}</SectionTitle>
-          {actionData && "error" in actionData && <p className="mb-2 font-bold">{actionData.error}</p>}
+          {actionData && "error" in actionData && (
+            <div className="mb-3">
+              <Notice tone="error">{actionData.error}</Notice>
+            </div>
+          )}
           <Form method="post" className="flex flex-col gap-3">
             <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="arrive">
@@ -191,24 +208,14 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
         </details>
       )}
 
-      {(canEdit || (me.isAdmin && event.status === "cancelled")) && (
+      {canEdit && (
         <section className="mt-10 flex gap-3 border-t border-faint pt-4">
-          {canEdit && (
-            <Form method="post" onSubmit={(e) => !confirm("Delete this event?") && e.preventDefault()}>
-              <input type="hidden" name="intent" value="delete" />
-              <Button type="submit" variant="danger" disabled={busy}>
-                delete event
-              </Button>
-            </Form>
-          )}
-          {me.isAdmin && event.status === "cancelled" && (
-            <Form method="post">
-              <input type="hidden" name="intent" value="uncancel" />
-              <Button type="submit" variant="secondary" disabled={busy}>
-                mark active
-              </Button>
-            </Form>
-          )}
+          <Form method="post" onSubmit={(e) => !confirm("delete this event?") && e.preventDefault()}>
+            <input type="hidden" name="intent" value="delete" />
+            <Button type="submit" variant="danger" disabled={busy}>
+              delete event
+            </Button>
+          </Form>
           <LinkButton to="/" variant="ghost">
             back
           </LinkButton>

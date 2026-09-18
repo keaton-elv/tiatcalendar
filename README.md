@@ -63,7 +63,7 @@ Other scripts:
    `staff.tiat.place`, then add that callback URL to the Google OAuth client.
 
 After that, sign in as an admin, open **Me**, and add everyone's Google email under
-"Who can sign in".
+"the team".
 
 ## How it fits together
 

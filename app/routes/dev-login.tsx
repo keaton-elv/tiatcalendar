@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { Form, redirect } from "react-router";
 import type { Route } from "./+types/dev-login";
 import { Button, Field } from "~/components/ui";
-import { createSession, createUser } from "~/lib/auth.server";
+import { createSession, createUser, safeNext } from "~/lib/auth.server";
 import { db, type User } from "~/lib/db.server";
 
 // Fake sign-in for local development only. Requires DEV_LOGIN=1 in .dev.vars AND the Vite dev server.
@@ -25,8 +25,8 @@ export async function action({ request }: Route.ActionArgs) {
   if (!user) {
     user = await createUser({ email, name: String(form.get("name") ?? "").trim() || email.split("@")[0], role: form.get("role") === "admin" ? "admin" : "staff" });
   }
-  const next = new URL(request.url).searchParams.get("next") ?? "/";
-  return redirect(next.startsWith("/") ? next : "/", { headers: { "Set-Cookie": await createSession(user.id) } });
+  const next = safeNext(new URL(request.url).searchParams.get("next"));
+  return redirect(next, { headers: { "Set-Cookie": await createSession(user.id) } });
 }
 
 export default function DevLogin({ loaderData }: Route.ComponentProps) {

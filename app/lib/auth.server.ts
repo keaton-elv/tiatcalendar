@@ -54,6 +54,10 @@ export async function destroySession(request: Request): Promise<string> {
   return sessionCookie.serialize("", { maxAge: 0 });
 }
 
+export async function pruneSessions(): Promise<void> {
+  await db().prepare("DELETE FROM sessions WHERE expires_at < ?1").bind(nowIso()).run();
+}
+
 export function requireAdmin(user: User | null): asserts user is User & { role: "admin" } {
   if (!user || user.role !== "admin") throw new Response("Forbidden", { status: 403 });
 }
@@ -69,7 +73,7 @@ export function googleConfigured(): boolean {
 }
 
 export function redirectUri(request: Request): string {
-  return new URL("/auth/callback", request.url).origin + "/auth/callback";
+  return new URL("/auth/callback", request.url).toString();
 }
 
 export function googleAuthUrl(request: Request, state: string): string {
@@ -148,6 +152,12 @@ export async function createUser(input: { email: string; name?: string | null; r
     .bind(user.id, user.email, user.name, user.role, user.ics_token, user.created_at)
     .run();
   return user;
+}
+
+/** Only same-origin paths are allowed as post-login destinations. */
+export function safeNext(next: string | null | undefined): string {
+  if (!next || !next.startsWith("/") || /^\/[\/\\]/.test(next)) return "/";
+  return next;
 }
 
 export function loginRedirect(request: Request): never {
