@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Form, Link, redirect, useNavigation } from "react-router";
 import type { Route } from "./+types/event";
 import { AddToCalendar } from "~/components/add-to-calendar";
@@ -92,6 +93,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
   const { event, me, canEdit } = loaderData;
   const nav = useNavigation();
   const busy = nav.state !== "idle";
+  const [confirming, setConfirming] = useState<"one" | "series" | null>(null);
   const mine = event.staff.find((s) => s.user_id === me.id);
   const openSlots = Math.max(0, event.needed - event.staff.length);
 
@@ -267,21 +269,34 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
       )}
 
       {canEdit && (
-        <section className="mt-6 flex gap-3">
-          <Form method="post" onSubmit={(e) => !confirm("delete?") && e.preventDefault()} className="flex flex-wrap gap-3">
-            <input type="hidden" name="intent" value="delete" />
-            <Button type="submit" name="scope" value="one" variant="danger" disabled={busy}>
-              delete event
-            </Button>
-            {event.series_id && (
-              <Button type="submit" name="scope" value="series" variant="danger" disabled={busy}>
-                delete this + later weeks
+        <section className="mt-6">
+          {confirming ? (
+            <Form method="post" className="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="intent" value="delete" />
+              <input type="hidden" name="scope" value={confirming} />
+              <span>{confirming === "series" ? "delete this + later weeks?" : "delete this event?"}</span>
+              <Button type="submit" variant="secondary" disabled={busy} className="px-3 py-1 text-sm">
+                yes, delete
               </Button>
-            )}
-          </Form>
-          <LinkButton to="/" variant="ghost">
-            back
-          </LinkButton>
+              <Button type="button" variant="ghost" onClick={() => setConfirming(null)} className="px-3 py-1 text-sm">
+                keep it
+              </Button>
+            </Form>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="danger" onClick={() => setConfirming("one")}>
+                delete event
+              </Button>
+              {event.series_id && (
+                <Button type="button" variant="danger" onClick={() => setConfirming("series")}>
+                  delete this + later weeks
+                </Button>
+              )}
+              <LinkButton to="/" variant="ghost" className="ml-auto">
+                back
+              </LinkButton>
+            </div>
+          )}
         </section>
       )}
     </article>

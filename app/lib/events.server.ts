@@ -1,5 +1,5 @@
 import { db, newId, nowIso, type Event } from "./db.server";
-import { addDaysLocal } from "./time";
+import { addDaysLocal, isoToZonedInput, zonedInputToIso } from "./time";
 
 export type Staffer = {
   id: string; // assignment id
@@ -110,6 +110,39 @@ export async function createManualEvent(input: ManualEventInput, createdBy: stri
   });
   await db().batch(batch);
   return ids[0];
+}
+
+/**
+ * Applies an edit to this event and every later one in its series. Later weeks keep their
+ * own dates, shifted by however many days this one moved, and take the new times of day.
+ */
+export async function updateSeriesFrom(event: Event, input: ManualEventInput) {
+  if (!event.series_id) return updateManualEvent(event.id, input);
+  const later = await db()
+    .prepare("SELECT * FROM events WHERE source = 'manual' AND series_id = ?1 AND start_at >= ?2")
+    .bind(event.series_id, event.start_at)
+    .all<Event>();
+
+  const oldStart = isoToZonedInput(event.start_at);
+  const newStart = isoToZonedInput(input.start_at);
+  const newEnd = isoToZonedInput(input.end_at);
+  const dayShift = Math.round((Date.parse(newStart.slice(0, 10)) - Date.parse(oldStart.slice(0, 10))) / 86_400_000);
+  const overnight = newEnd.slice(0, 10) > newStart.slice(0, 10);
+  const ts = nowIso();
+
+  const stmt = db().prepare(
+    `UPDATE events SET title = ?1, description = ?2, location = ?3, start_at = ?4, end_at = ?5, needed = ?6, updated_at = ?7
+     WHERE id = ?8 AND source = 'manual'`,
+  );
+  await db().batch(
+    later.results.map((e) => {
+      const date = isoToZonedInput(addDaysLocal(e.start_at, dayShift)).slice(0, 10); // local date, not UTC
+      const startIso = zonedInputToIso(`${date}T${newStart.slice(11, 16)}`);
+      const endDate = overnight ? isoToZonedInput(addDaysLocal(startIso, 1)).slice(0, 10) : date;
+      const endIso = zonedInputToIso(`${endDate}T${newEnd.slice(11, 16)}`);
+      return stmt.bind(input.title, input.description, input.location, startIso, endIso, Math.max(1, input.needed), ts, e.id);
+    }),
+  );
 }
 
 /** Deletes this manual event and every later one in its series. */

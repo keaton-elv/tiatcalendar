@@ -3,7 +3,7 @@ import type { Route } from "./+types/event-edit";
 import { EventForm } from "~/components/event-form";
 import { userContext } from "~/context";
 import { parseEventForm } from "~/lib/event-form.server";
-import { getEvent, updateManualEvent } from "~/lib/events.server";
+import { getEvent, updateManualEvent, updateSeriesFrom } from "~/lib/events.server";
 import { isoToZonedInput } from "~/lib/time";
 
 export function meta() {
@@ -25,6 +25,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const end = isoToZonedInput(event.end_at);
   return {
     id: event.id,
+    inSeries: Boolean(event.series_id),
     values: {
       title: event.title,
       date: start.slice(0, 10),
@@ -39,9 +40,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const event = await loadEditable(params.id, context);
-  const parsed = parseEventForm(await request.formData());
+  const form = await request.formData();
+  const parsed = parseEventForm(form);
   if ("error" in parsed) return parsed;
-  await updateManualEvent(event.id, parsed.input);
+  if (form.get("scope") === "series") await updateSeriesFrom(event, parsed.input);
+  else await updateManualEvent(event.id, parsed.input);
   throw redirect(`/events/${event.id}`);
 }
 
@@ -49,7 +52,7 @@ export default function EditEvent({ loaderData, actionData }: Route.ComponentPro
   return (
     <div>
       <h1 className="mb-4 text-3xl font-semibold">edit event</h1>
-      <EventForm values={loaderData.values} error={actionData?.error} submitLabel="save" cancelTo={`/events/${loaderData.id}`} />
+      <EventForm values={loaderData.values} error={actionData?.error} submitLabel="save" cancelTo={`/events/${loaderData.id}`} inSeries={loaderData.inSeries} />
     </div>
   );
 }

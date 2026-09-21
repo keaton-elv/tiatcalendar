@@ -53,29 +53,31 @@ body {
   white-space: nowrap;
 }
 
-input,
-select,
-textarea {
-  @apply w-full border border-faint bg-paper px-3 py-2 text-ink outline-none;
-  border-radius: 8px;
-  transition: border-color 0.15s;
-}
-/* iOS gives date inputs an intrinsic width and ignores width: 100% unless appearance is reset */
-input[type="date"],
-input[type="time"],
-input[type="datetime-local"] {
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 2.75rem;
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  @apply border-mid;
+/* In the base layer so Tailwind width utilities on a specific input win. */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    @apply w-full border border-faint bg-paper px-3 py-2 text-ink outline-none;
+    border-radius: 8px;
+    transition: border-color 0.15s;
+  }
+  /* iOS gives date inputs an intrinsic width and ignores width: 100% unless appearance is reset */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.75rem;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    @apply border-mid;
+  }
 }
 
 /* the scrolling banner, like the one on tiat.place */
