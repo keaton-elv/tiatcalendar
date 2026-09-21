@@ -1,118 +1,92 @@
 # staff.tiat
 
 Who is opening, who is working, what still needs someone. A small shift board for
-[tiat](https://www.tiat.place) that pulls events from the public
-[Luma calendar](https://luma.com/tiat), lets staff sign up for slots, and publishes
-everyone's shifts as a calendar feed you can subscribe to on your phone.
+[tiat](https://www.tiat.place): events come from the public
+[Luma calendar](https://luma.com/tiat), staff sign up for slots, and shifts can be
+subscribed to from a phone calendar.
 
-- Sign in with Google, restricted to an allowlist admins manage in the app. People pick their own display name.
-- Luma events sync every 10 minutes (no Luma API key needed, it reads the public ICS feed).
+Live at https://tiat-staff.keatonelvins.workers.dev
+
+## What it does
+
+- Sign in with Google. Only emails on the team list can get in; admins add people
+  from the Me page. Everyone picks their own display name.
+- Luma events sync every 10 minutes from the public feed. No Luma account needed.
 - Every event needs at least one person. Admins can raise the number.
-- Anyone can add events that are not on Luma (installs, private viewings, cleanup days).
-- Claims carry optional arrive/leave times and a note.
-- Admins can hide events that never need staff, one at a time or every event with that title, including future dates.
-- Per-person and all-staff ICS feeds for Google Calendar or Apple Calendar.
+- Sign up with optional arrive/leave times and a note. Overbooking is allowed.
+- Add events that are not on Luma (installs, private viewings, cleanup days).
+- Admins can hide events that never need staff, one date or every date with that name.
+- Calendar feeds for your shifts and for everyone's, plus per-shift "add to
+  calendar" buttons for Google and Apple.
 
-## Stack
+## Run it locally
 
-React Router v8 (framework mode) on Cloudflare Workers, D1 for the database,
-Tailwind for styling. No ORM, no auth library: Google OAuth is about 80 lines in
-`app/lib/auth.server.ts`. Everything fits comfortably in Cloudflare's free tier.
-
-## Local development
+Needs Node 22+.
 
 ```sh
+git clone https://github.com/keatonelvins/tiatcalendar
+cd tiatcalendar
 npm install
-cp .dev.vars.example .dev.vars   # DEV_LOGIN=1 lets you sign in without Google
+cp .dev.vars.example .dev.vars   # enables the dev login
 npm run db:migrate:local
 npm run dev
 ```
 
-Open http://localhost:5173, use "Dev login" on the sign-in page, and the first
-page load pulls the real Luma feed into your local database.
+Open http://localhost:5173 and use **dev login** on the sign-in page to become
+anyone, including a fresh admin. The first page load pulls the real Luma feed into
+a local database. To see it on your phone, run `npm run dev -- --host`.
 
-Other scripts:
+## Ship a change
+
+Merging to `main` deploys to production. Cloudflare builds the repo, runs any new
+database migrations, then deploys. Nothing to run by hand.
+
+Small copy fixes can go straight to `main`. Anything bigger: branch, run it locally,
+merge when it looks right.
+
+## Working with a coding agent
+
+Point it at this repo. Conventions and the map of the code are in
+[CLAUDE.md](./CLAUDE.md) (Codex and others read the same file through
+[AGENTS.md](./AGENTS.md)). The short version: run `npm run typecheck` before pushing,
+keep in-app text to a minimum, and ask a human for wording.
+
+## Useful scripts
 
 | Script | What it does |
 | --- | --- |
-| `npm run typecheck` | Regenerates Cloudflare and route types, then runs `tsc` |
-| `npm run db:migrate:local` | Applies `migrations/*.sql` to the local D1 |
-| `npm run db:migrate` | Applies migrations to the production D1 |
-| `npm run deploy` | Builds and deploys with Wrangler |
+| `npm run dev` | Dev server with a local database |
+| `npm run typecheck` | Regenerates types, runs `tsc` |
+| `npm run db:migrate:local` | Applies new migrations to the local database |
+| `npm run db:migrate` | Applies them to production (the deploy does this for you) |
+| `npm run deploy` | Manual deploy from a laptop, normally not needed |
 
-## Deploying
+## Infrastructure, for reference
 
-Pushes to `main` deploy automatically through Cloudflare's GitHub integration.
-The deploy command there runs the database migrations first, then deploys:
-
-```
-npx wrangler d1 migrations apply tiat-staff --remote && npx wrangler deploy
-```
-
-So the whole release process is: merge to `main`. Nothing else to run.
-
-Day-to-day work happens on a branch and gets merged when it is ready. To try
-a change before merging, run it locally (see above).
-
-## One-time setup (already done)
-
-Kept for reference in case the Worker ever has to be recreated.
+Everything runs on Cloudflare's free tier: a Worker, a D1 database, a cron trigger.
+Set up once, kept here in case it ever has to be recreated.
 
 1. **Database.** `npx wrangler d1 create tiat-staff`, paste the printed
    `database_id` into `wrangler.jsonc`.
-
 2. **Google OAuth client.** In [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
-   create a project, configure the OAuth consent screen as External with only the
-   default scopes (email, profile, openid) so no verification review is needed, publish it,
-   then create an OAuth client of type Web application. Add
-   `https://<your-domain>/auth/callback` (and `http://localhost:5173/auth/callback`
-   for local testing) as authorized redirect URIs.
+   create a project, an External consent screen with only the default scopes (no
+   verification review needed), publish it, then an OAuth client of type Web
+   application with `https://<domain>/auth/callback` and
+   `http://localhost:5173/auth/callback` as redirect URIs.
+3. **Worker config.** In `wrangler.jsonc` set `GOOGLE_CLIENT_ID` and `ADMIN_EMAILS`
+   (comma-separated emails that become admins on first sign-in), then
+   `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
+4. **GitHub integration.** Workers & Pages → the Worker → Settings → Builds: connect
+   the repo, production branch `main`, deploy command
+   `npx wrangler d1 migrations apply tiat-staff --remote && npx wrangler deploy`.
+5. **Custom domain.** Worker settings → Domains & Routes → add `staff.tiat.place`,
+   then add that callback URL to the Google OAuth client.
 
-3. **Worker config.** In `wrangler.jsonc` set `GOOGLE_CLIENT_ID` and
-   `ADMIN_EMAILS` (comma-separated Google emails that become admins on first sign-in).
-   Then `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
+## Security, in short
 
-4. **GitHub integration.** Workers & Pages → the Worker → Settings → Builds:
-   connect the repo, production branch `main`, deploy command as above.
-
-5. **Custom domain.** In the Worker's settings add a custom domain such as
-   `staff.tiat.place`, then add that callback URL to the Google OAuth client.
-
-After that, sign in as an admin, open **Me**, and add everyone's Google email under
-"team".
-
-## How it fits together
-
-```
-app/routes/         one file per screen: week, event, event-new/edit, me, login, auth-*, ics-*
-app/lib/
-  auth.server.ts    Google OAuth, sessions, allowlist check
-  luma.server.ts    ICS parser and sync (upserts only changed rows)
-  events.server.ts  event and assignment queries
-  ics.server.ts     outbound calendar feeds
-  time.ts           UTC storage, gallery-local display (America/Los_Angeles)
-migrations/         plain SQL, applied with Wrangler
-workers/app.ts      request handler plus the cron `scheduled` hook
-```
-
-Timestamps are stored as UTC ISO strings and displayed in the gallery's timezone,
-set in `app/lib/time.ts`.
-
-Luma events that disappear from the feed are marked cancelled rather than deleted,
-so anyone booked on them can still see what happened.
-
-## Security notes
-
-- Sign-in is Google OAuth with the basic profile scopes only. The email must be on
-  the allowlist (or in `ADMIN_EMAILS`) to get a session. Removing someone from the
-  team also deletes their sessions.
-- Sessions are 32 random bytes, stored hashed, in an HttpOnly, Secure, SameSite=Lax
-  cookie for 30 days. Expired rows are pruned by the cron.
-- State-changing requests are rejected when the browser marks them cross-site,
-  on top of the SameSite cookie. Post-login redirects only accept same-origin paths.
-- Every response carries HSTS, nosniff, frame-ancestors none, a moderate CSP and
-  noindex. All SQL is parameterised. Luma URLs are only rendered if they are http(s).
-- Calendar feed URLs are unauthenticated by design (calendar apps cannot log in),
-  so each contains a per-person 192-bit secret. They stop working when the person
-  is removed, and anyone can regenerate theirs from the Me page.
-- The dev login route is compiled out of production builds.
+Google sign-in with basic scopes and an allowlist. Sessions are random tokens stored
+hashed in an HttpOnly, Secure, SameSite=Lax cookie. Cross-site form posts are
+rejected, post-login redirects are same-origin only, every response carries HSTS,
+nosniff, frame-ancestors none, a CSP and noindex. All SQL is parameterised. Calendar
+feed URLs contain a per-person secret, stop working when the person is removed, and
+can be regenerated from the Me page. The dev login is compiled out of production.
