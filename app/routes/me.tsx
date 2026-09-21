@@ -226,7 +226,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
                 <div className="min-w-0">
                   <div className="truncate text-xl font-medium">{h.title}</div>
                   <div className="text-sm text-muted">
-                    {h.count} upcoming{h.byTitle ? " · every event with this name, including future ones" : ""}
+                    {h.count} upcoming
                   </div>
                 </div>
                 <Form method="post">
