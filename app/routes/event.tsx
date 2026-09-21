@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Form, Link, redirect, useNavigation } from "react-router";
 import type { Route } from "./+types/event";
 import { AddToCalendar } from "~/components/add-to-calendar";
-import { Button, Field, LinkButton, Notice, Pill, SectionTitle } from "~/components/ui";
+import { Button, Field, Notice, Pill, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { claim, deleteManualEvent, deleteSeriesFrom, getEvent, hideEvent, setNeeded, unclaim, unhideEvent } from "~/lib/events.server";
 import { fmtDateTime, fmtRange, fmtTime, isoToZonedInput, shiftIso, zonedInputToIso } from "~/lib/time";
