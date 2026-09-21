@@ -250,7 +250,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
           ) : (
             <details>
               <summary className="cursor-pointer text-muted underline">hide this event</summary>
-              <p className="mt-2 text-muted">for things that never need gallery staff. hidden events disappear from the week, the ticker and the feeds.</p>
+              <p className="mt-2 text-muted">events can be unhidden from the "me" page</p>
               <Form method="post" className="mt-2 flex flex-wrap gap-2">
                 <input type="hidden" name="intent" value="hide" />
                 <Button type="submit" name="scope" value="one" variant="secondary" disabled={busy} className="px-3 py-1 text-sm">
