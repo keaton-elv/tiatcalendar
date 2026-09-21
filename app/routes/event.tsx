@@ -271,10 +271,10 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
       {canEdit && (
         <section className="mt-6">
           {confirming ? (
-            <Form method="post" className="flex flex-wrap items-center gap-2">
+            <Form method="post" className="flex flex-wrap items-center gap-3">
               <input type="hidden" name="intent" value="delete" />
               <input type="hidden" name="scope" value={confirming} />
-              <span>{confirming === "series" ? "delete this + later weeks?" : "delete this event?"}</span>
+              <span className="mr-2">{confirming === "series" ? "delete this + later weeks?" : "delete this event?"}</span>
               <Button type="submit" variant="secondary" disabled={busy} className="px-3 py-1 text-sm">
                 yes, delete
               </Button>
@@ -292,9 +292,6 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
                   delete this + later weeks
                 </Button>
               )}
-              <LinkButton to="/" variant="ghost" className="ml-auto">
-                back
-              </LinkButton>
             </div>
           )}
         </section>
