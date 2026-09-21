@@ -3,7 +3,7 @@ import type { Route } from "./+types/event";
 import { AddToCalendar } from "~/components/add-to-calendar";
 import { Button, Field, LinkButton, Notice, Pill, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
-import { claim, deleteManualEvent, getEvent, setNeeded, unclaim } from "~/lib/events.server";
+import { claim, deleteManualEvent, getEvent, hideEvent, setNeeded, unclaim, unhideEvent } from "~/lib/events.server";
 import { fmtDateTime, fmtRange, fmtTime, isoToZonedInput, shiftIso, zonedInputToIso } from "~/lib/time";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -31,6 +31,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   switch (intent) {
     case "claim": {
       if (event.status !== "active") return { error: "this event was cancelled on luma" };
+      if (event.hidden) return { error: "this event is hidden" };
       const start = String(form.get("start") ?? "");
       const end = String(form.get("end") ?? "");
       let startIso: string | null;
@@ -64,6 +65,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       await setNeeded(event.id, n);
       return { ok: true };
     }
+    case "hide": {
+      if (user.role !== "admin") throw new Response("Forbidden", { status: 403 });
+      const scope = form.get("scope") === "title" ? "title" : "one";
+      await hideEvent(event, scope, user.id);
+      throw redirect(scope === "title" ? "/?hidden=title" : "/?hidden=one");
+    }
+    case "unhide": {
+      if (user.role !== "admin") throw new Response("Forbidden", { status: 403 });
+      await unhideEvent(event);
+      return { ok: true };
+    }
     case "delete": {
       const allowed = event.source === "manual" && (user.role === "admin" || event.created_by === user.id);
       if (!allowed) throw new Response("Forbidden", { status: 403 });
@@ -89,10 +101,11 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
       </Link>
 
       <header className="mt-3">
-        {(event.source === "manual" || event.status === "cancelled") && (
+        {(event.source === "manual" || event.status === "cancelled" || event.hidden) && (
           <div className="mb-1 flex flex-wrap items-center gap-2">
             {event.source === "manual" && <span className="tag">not on luma</span>}
             {event.status === "cancelled" && <span className="hl font-semibold">cancelled on luma</span>}
+            {event.hidden === 1 && <span className="tag">hidden</span>}
           </div>
         )}
         <h1 className={`break-words text-3xl font-semibold leading-tight ${event.status === "cancelled" ? "line-through" : ""}`}>{event.title}</h1>
@@ -158,7 +171,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
         </ul>
       </section>
 
-      {event.status === "cancelled" && mine && (
+      {(event.status === "cancelled" || event.hidden === 1) && mine && (
         <section className="mt-6">
           <Form method="post">
             <Button type="submit" name="intent" value="unclaim" variant="danger" disabled={busy}>
@@ -168,7 +181,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
         </section>
       )}
 
-      {event.status === "active" && (
+      {event.status === "active" && !event.hidden && (
         <section className="mt-6">
           <SectionTitle>{mine ? "your shift" : "sign up"}</SectionTitle>
           {mine && (
@@ -224,8 +237,36 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
         </details>
       )}
 
+      {me.isAdmin && (
+        <section className="mt-10 border-t border-faint pt-4">
+          {event.hidden ? (
+            <Form method="post" className="flex items-center gap-3">
+              <input type="hidden" name="intent" value="unhide" />
+              <span className="text-muted">hidden from everyone's week</span>
+              <Button type="submit" variant="secondary" disabled={busy} className="px-3 py-1 text-sm">
+                unhide
+              </Button>
+            </Form>
+          ) : (
+            <details>
+              <summary className="cursor-pointer text-muted underline">hide this event</summary>
+              <p className="mt-2 text-muted">for things that never need gallery staff. hidden events disappear from the week, the ticker and the feeds.</p>
+              <Form method="post" className="mt-2 flex flex-wrap gap-2">
+                <input type="hidden" name="intent" value="hide" />
+                <Button type="submit" name="scope" value="one" variant="secondary" disabled={busy} className="px-3 py-1 text-sm">
+                  just this one
+                </Button>
+                <Button type="submit" name="scope" value="title" variant="secondary" disabled={busy} className="px-3 py-1 text-sm">
+                  every “{event.title}”
+                </Button>
+              </Form>
+            </details>
+          )}
+        </section>
+      )}
+
       {canEdit && (
-        <section className="mt-10 flex gap-3 border-t border-faint pt-4">
+        <section className="mt-6 flex gap-3">
           <Form method="post" onSubmit={(e) => !confirm("delete this event?") && e.preventDefault()}>
             <input type="hidden" name="intent" value="delete" />
             <Button type="submit" variant="danger" disabled={busy}>

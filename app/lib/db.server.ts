@@ -26,6 +26,7 @@ export type Event = {
   end_at: string;
   needed: number;
   status: "active" | "cancelled";
+  hidden: number;
   created_by: string | null;
   created_at: string;
   updated_at: string;

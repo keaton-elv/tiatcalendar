@@ -5,7 +5,7 @@ import { Button, Field, Notice, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { createUser, requireAdmin } from "~/lib/auth.server";
 import { db, randomToken, type User } from "~/lib/db.server";
-import { listShifts } from "~/lib/events.server";
+import { getEvent, listHidden, listShifts, unhideEvent, type HiddenSummary } from "~/lib/events.server";
 import { lastLumaSync, syncLuma } from "~/lib/luma.server";
 import { fmtDateTime, fmtTime } from "~/lib/time";
 
@@ -19,12 +19,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const shifts = await listShifts({ userId: user.id, fromIso: new Date(Date.now() - 6 * 3_600_000).toISOString() });
 
   type Member = Pick<User, "id" | "email" | "name" | "role" | "active" | "last_login_at">;
-  let admin: { users: Member[]; lastSync: string | null } | null = null;
+  let admin: { users: Member[]; lastSync: string | null; hidden: HiddenSummary[] } | null = null;
   if (user.role === "admin") {
     const users = await db()
       .prepare("SELECT id, email, name, role, active, last_login_at FROM users ORDER BY active DESC, role, COALESCE(name, email)")
       .all<Member>();
-    admin = { users: users.results, lastSync: await lastLumaSync() };
+    admin = { users: users.results, lastSync: await lastLumaSync(), hidden: await listHidden() };
   }
 
   return {
@@ -86,6 +86,12 @@ export async function action({ request, context }: Route.ActionArgs) {
       await db().prepare("UPDATE users SET active = 1 - active WHERE id = ?1").bind(id).run();
       await db().prepare("DELETE FROM sessions WHERE user_id = ?1").bind(id).run();
       return { ok: "updated" };
+    }
+    case "unhide": {
+      const event = await getEvent(String(form.get("event_id")));
+      if (!event) return { error: "that event is gone" };
+      await unhideEvent(event);
+      return { ok: `“${event.title}” is back` };
     }
     case "sync": {
       try {
@@ -208,6 +214,31 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
               sync now
             </Button>
           </Form>
+        </section>
+      )}
+
+      {admin && admin.hidden.length > 0 && (
+        <section>
+          <SectionTitle>hidden</SectionTitle>
+          <ul>
+            {admin.hidden.map((h) => (
+              <li key={h.title} className="flex items-center justify-between gap-3 border-b border-faint py-2">
+                <div className="min-w-0">
+                  <div className="truncate text-xl font-medium">{h.title}</div>
+                  <div className="text-sm text-muted">
+                    {h.count} upcoming{h.byTitle ? " · every event with this name, including future ones" : ""}
+                  </div>
+                </div>
+                <Form method="post">
+                  <input type="hidden" name="intent" value="unhide" />
+                  <input type="hidden" name="event_id" value={h.sampleId} />
+                  <Button type="submit" variant="ghost" className="px-2 py-1 text-xs" disabled={busy}>
+                    unhide
+                  </Button>
+                </Form>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

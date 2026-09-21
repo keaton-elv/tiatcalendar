@@ -155,6 +155,11 @@ export async function syncLuma(): Promise<{ upserted: number; cancelled: number;
     await db().batch(gone.map((r) => cancel.bind(ts, r.id)));
   }
 
+  // Events whose title an admin chose to hide stay hidden as Luma adds new dates.
+  await db()
+    .prepare("UPDATE events SET hidden = 1 WHERE source = 'luma' AND hidden = 0 AND lower(trim(title)) IN (SELECT title FROM hidden_titles)")
+    .run();
+
   await setMeta("luma_last_sync", ts);
   return { upserted, cancelled: gone.length, total: recent.length };
 }

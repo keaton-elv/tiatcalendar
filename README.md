@@ -10,6 +10,7 @@ everyone's shifts as a calendar feed you can subscribe to on your phone.
 - Every event needs at least one person. Admins can raise the number.
 - Anyone can add events that are not on Luma (installs, private viewings, cleanup days).
 - Claims carry optional arrive/leave times and a note.
+- Admins can hide events that never need staff, one at a time or every event with that title, including future dates.
 - Per-person and all-staff ICS feeds for Google Calendar or Apple Calendar.
 
 ## Stack

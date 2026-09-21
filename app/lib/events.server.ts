@@ -37,7 +37,7 @@ export async function listEvents(fromIso: string, toIso: string): Promise<EventW
   const rows = await db()
     .prepare(
       `SELECT e.* FROM events e
-       WHERE e.end_at >= ?1 AND e.start_at < ?2
+       WHERE e.end_at >= ?1 AND e.start_at < ?2 AND e.hidden = 0
          AND (e.status = 'active' OR EXISTS (SELECT 1 FROM assignments a WHERE a.event_id = e.id))
        ORDER BY e.start_at, e.title`,
     )
@@ -104,6 +104,48 @@ export async function updateManualEvent(id: string, input: ManualEventInput) {
     .run();
 }
 
+export const normTitle = (t: string) => t.trim().toLowerCase();
+
+/** Hide one event, or every event sharing its title now and in future syncs. */
+export async function hideEvent(event: Event, scope: "one" | "title", byUserId: string) {
+  const ts = nowIso();
+  if (scope === "one") {
+    await db().prepare("UPDATE events SET hidden = 1, updated_at = ?1 WHERE id = ?2").bind(ts, event.id).run();
+    return;
+  }
+  const title = normTitle(event.title);
+  await db().batch([
+    db().prepare("INSERT OR IGNORE INTO hidden_titles (title, created_by, created_at) VALUES (?1, ?2, ?3)").bind(title, byUserId, ts),
+    db().prepare("UPDATE events SET hidden = 1, updated_at = ?1 WHERE hidden = 0 AND lower(trim(title)) = ?2").bind(ts, title),
+  ]);
+}
+
+/** Unhide one event. If its title is on the hidden list, the whole title comes off the list. */
+export async function unhideEvent(event: Event) {
+  const ts = nowIso();
+  const title = normTitle(event.title);
+  await db().batch([
+    db().prepare("DELETE FROM hidden_titles WHERE title = ?1").bind(title),
+    db().prepare("UPDATE events SET hidden = 0, updated_at = ?1 WHERE hidden = 1 AND lower(trim(title)) = ?2").bind(ts, title),
+  ]);
+}
+
+export type HiddenSummary = { title: string; count: number; byTitle: boolean; sampleId: string };
+
+/** What is currently hidden, grouped by title, for the admin list. Only upcoming events are counted. */
+export async function listHidden(): Promise<HiddenSummary[]> {
+  const rows = await db()
+    .prepare(
+      `SELECT e.title, COUNT(*) AS count, MIN(e.id) AS sampleId,
+              EXISTS (SELECT 1 FROM hidden_titles h WHERE h.title = lower(trim(e.title))) AS byTitle
+       FROM events e WHERE e.hidden = 1 AND e.end_at >= ?1
+       GROUP BY lower(trim(e.title)) ORDER BY e.title`,
+    )
+    .bind(nowIso())
+    .all<{ title: string; count: number; sampleId: string; byTitle: number }>();
+  return rows.results.map((r) => ({ ...r, byTitle: r.byTitle === 1 }));
+}
+
 export async function deleteManualEvent(id: string) {
   await db().prepare("DELETE FROM events WHERE id = ?1 AND source = 'manual'").bind(id).run();
 }
@@ -111,7 +153,8 @@ export async function deleteManualEvent(id: string) {
 export type MyShift = Staffer & { event: Event };
 
 export async function listShifts(opts: { userId?: string; fromIso: string }): Promise<MyShift[]> {
-  const where = opts.userId ? "AND a.user_id = ?2" : "";
+  // A person's own shifts include hidden events so nothing they signed up for vanishes; the team view skips them.
+  const where = opts.userId ? "AND a.user_id = ?2" : "AND e.hidden = 0";
   const stmt = db().prepare(
     `${STAFF_SQL} JOIN events e ON e.id = a.event_id
      WHERE COALESCE(a.end_at, e.end_at) >= ?1 ${where}
