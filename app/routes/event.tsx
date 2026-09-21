@@ -101,7 +101,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
       </Link>
 
       <header className="mt-3">
-        {(event.source === "manual" || event.status === "cancelled" || event.hidden) && (
+        {(event.source === "manual" || event.status === "cancelled" || event.hidden === 1) && (
           <div className="mb-1 flex flex-wrap items-center gap-2">
             {event.source === "manual" && <span className="tag">not on luma</span>}
             {event.status === "cancelled" && <span className="hl font-semibold">cancelled on luma</span>}
