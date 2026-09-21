@@ -28,7 +28,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   }
 
   return {
-    hiddenNotice: hidden === "title" ? "hidden, now and for future dates with that name" : hidden === "one" ? "hidden" : null,
+    hiddenNotice: hidden === "title" || hidden === "one" ? "hidden" : null,
     needsOnly,
     daysAhead,
     days: [...days.entries()].map(([key, list]) => ({ key, heading: fmtDayHeading(key), isToday: key === today, events: list })),

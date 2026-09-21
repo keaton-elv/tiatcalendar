@@ -242,7 +242,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
           {event.hidden ? (
             <Form method="post" className="flex items-center gap-3">
               <input type="hidden" name="intent" value="unhide" />
-              <span className="text-muted">hidden from everyone's week</span>
+              <span className="text-muted">hidden</span>
               <Button type="submit" variant="secondary" disabled={busy} className="px-3 py-1 text-sm">
                 unhide
               </Button>
