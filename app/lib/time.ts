@@ -86,6 +86,14 @@ export function fmtDateTime(iso: string): string {
   return `${fmtDayHeading(dayKey(iso))}, ${fmtTime(iso)}`;
 }
 
+/** ISO shifted by whole days on the gallery's wall clock, so 7pm stays 7pm across DST changes. */
+export function addDaysLocal(iso: string, days: number): string {
+  const local = isoToZonedInput(iso);
+  const [y, m, d] = local.slice(0, 10).split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+  return zonedInputToIso(`${date}T${local.slice(11, 16)}`);
+}
+
 /** ISO shifted by a number of minutes. */
 export function shiftIso(iso: string, minutes: number): string {
   return new Date(Date.parse(iso) + minutes * 60_000).toISOString();

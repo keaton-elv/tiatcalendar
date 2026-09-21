@@ -3,7 +3,7 @@ import type { Route } from "./+types/event";
 import { AddToCalendar } from "~/components/add-to-calendar";
 import { Button, Field, LinkButton, Notice, Pill, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
-import { claim, deleteManualEvent, getEvent, hideEvent, setNeeded, unclaim, unhideEvent } from "~/lib/events.server";
+import { claim, deleteManualEvent, deleteSeriesFrom, getEvent, hideEvent, setNeeded, unclaim, unhideEvent } from "~/lib/events.server";
 import { fmtDateTime, fmtRange, fmtTime, isoToZonedInput, shiftIso, zonedInputToIso } from "~/lib/time";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -79,7 +79,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     case "delete": {
       const allowed = event.source === "manual" && (user.role === "admin" || event.created_by === user.id);
       if (!allowed) throw new Response("Forbidden", { status: 403 });
-      await deleteManualEvent(event.id);
+      if (form.get("scope") === "series") await deleteSeriesFrom(event);
+      else await deleteManualEvent(event.id);
       throw redirect("/");
     }
     default:
@@ -267,11 +268,16 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
 
       {canEdit && (
         <section className="mt-6 flex gap-3">
-          <Form method="post" onSubmit={(e) => !confirm("delete this event?") && e.preventDefault()}>
+          <Form method="post" onSubmit={(e) => !confirm("delete?") && e.preventDefault()} className="flex flex-wrap gap-3">
             <input type="hidden" name="intent" value="delete" />
-            <Button type="submit" variant="danger" disabled={busy}>
+            <Button type="submit" name="scope" value="one" variant="danger" disabled={busy}>
               delete event
             </Button>
+            {event.series_id && (
+              <Button type="submit" name="scope" value="series" variant="danger" disabled={busy}>
+                delete this + later weeks
+              </Button>
+            )}
           </Form>
           <LinkButton to="/" variant="ghost">
             back

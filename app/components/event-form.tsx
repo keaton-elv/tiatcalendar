@@ -11,7 +11,19 @@ export type EventFormValues = {
   description: string;
 };
 
-export function EventForm({ values, error, submitLabel, cancelTo }: { values: EventFormValues; error?: string; submitLabel: string; cancelTo: string }) {
+export function EventForm({
+  values,
+  error,
+  submitLabel,
+  cancelTo,
+  allowRepeat = false,
+}: {
+  values: EventFormValues;
+  error?: string;
+  submitLabel: string;
+  cancelTo: string;
+  allowRepeat?: boolean;
+}) {
   const busy = useNavigation().state !== "idle";
   return (
     <Form method="post" className="flex flex-col gap-4">
@@ -33,6 +45,17 @@ export function EventForm({ values, error, submitLabel, cancelTo }: { values: Ev
       <Field label="people needed">
         <input type="number" name="needed" min={1} max={20} defaultValue={values.needed} required className="w-24" />
       </Field>
+      {allowRepeat && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" name="repeat" value="1" className="h-5 w-5 accent-ink" />
+            <span>repeat weekly</span>
+          </label>
+          <span className="text-muted">for</span>
+          <input type="number" name="weeks" min={2} max={52} defaultValue={8} className="w-20 text-center" />
+          <span className="text-muted">weeks</span>
+        </div>
+      )}
       <Field label="where (optional)">
         <input name="location" defaultValue={values.location} maxLength={200} />
       </Field>

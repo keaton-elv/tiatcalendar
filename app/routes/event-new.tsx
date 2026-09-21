@@ -16,10 +16,12 @@ export function loader() {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const user = context.get(userContext)!;
-  const parsed = parseEventForm(await request.formData());
+  const form = await request.formData();
+  const parsed = parseEventForm(form);
   if ("error" in parsed) return parsed;
-  const id = await createManualEvent(parsed.input, user.id);
-  throw redirect(`/events/${id}`);
+  const weeks = form.get("repeat") ? Number(form.get("weeks")) || 1 : 1;
+  const id = await createManualEvent(parsed.input, user.id, weeks);
+  throw redirect(weeks > 1 ? "/" : `/events/${id}`);
 }
 
 export default function NewEvent({ loaderData, actionData }: Route.ComponentProps) {
@@ -32,6 +34,7 @@ export default function NewEvent({ loaderData, actionData }: Route.ComponentProp
         error={actionData?.error}
         submitLabel="add it!"
         cancelTo="/"
+        allowRepeat
       />
     </div>
   );

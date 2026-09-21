@@ -1,4 +1,5 @@
 import { db, newId, nowIso, type Event } from "./db.server";
+import { addDaysLocal } from "./time";
 
 export type Staffer = {
   id: string; // assignment id
@@ -81,17 +82,43 @@ export type ManualEventInput = {
   needed: number;
 };
 
-export async function createManualEvent(input: ManualEventInput, createdBy: string): Promise<string> {
-  const id = newId();
+/** Creates the event, plus one copy per following week when `weeks` > 1. Returns the first event's id. */
+export async function createManualEvent(input: ManualEventInput, createdBy: string, weeks = 1): Promise<string> {
+  const count = Math.max(1, Math.min(52, Math.floor(weeks)));
+  const seriesId = count > 1 ? newId() : null;
   const ts = nowIso();
+  const stmt = db().prepare(
+    `INSERT INTO events (id, source, external_uid, title, description, url, location, start_at, end_at, needed, status, series_id, created_by, created_at, updated_at)
+     VALUES (?1, 'manual', NULL, ?2, ?3, NULL, ?4, ?5, ?6, ?7, 'active', ?8, ?9, ?10, ?10)`,
+  );
+  const ids: string[] = [];
+  const batch = Array.from({ length: count }, (_, i) => {
+    const id = newId();
+    ids.push(id);
+    return stmt.bind(
+      id,
+      input.title,
+      input.description,
+      input.location,
+      addDaysLocal(input.start_at, 7 * i),
+      addDaysLocal(input.end_at, 7 * i),
+      Math.max(1, input.needed),
+      seriesId,
+      createdBy,
+      ts,
+    );
+  });
+  await db().batch(batch);
+  return ids[0];
+}
+
+/** Deletes this manual event and every later one in its series. */
+export async function deleteSeriesFrom(event: Event) {
+  if (!event.series_id) return deleteManualEvent(event.id);
   await db()
-    .prepare(
-      `INSERT INTO events (id, source, external_uid, title, description, url, location, start_at, end_at, needed, status, created_by, created_at, updated_at)
-       VALUES (?1, 'manual', NULL, ?2, ?3, NULL, ?4, ?5, ?6, ?7, 'active', ?8, ?9, ?9)`,
-    )
-    .bind(id, input.title, input.description, input.location, input.start_at, input.end_at, Math.max(1, input.needed), createdBy, ts)
+    .prepare("DELETE FROM events WHERE source = 'manual' AND series_id = ?1 AND start_at >= ?2")
+    .bind(event.series_id, event.start_at)
     .run();
-  return id;
 }
 
 export async function updateManualEvent(id: string, input: ManualEventInput) {
