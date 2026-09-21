@@ -40,31 +40,46 @@ Other scripts:
 | `npm run db:migrate` | Applies migrations to the production D1 |
 | `npm run deploy` | Builds and deploys with Wrangler |
 
-## First deploy
+## Deploying
 
-1. **Create the database.** `npx wrangler d1 create tiat-staff`, then paste the
-   printed `database_id` into `wrangler.jsonc`. Run `npm run db:migrate`.
+Pushes to `main` deploy automatically through Cloudflare's GitHub integration.
+The deploy command there runs the database migrations first, then deploys:
 
-2. **Create a Google OAuth client.** In [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+```
+npx wrangler d1 migrations apply tiat-staff --remote && npx wrangler deploy
+```
+
+So the whole release process is: merge to `main`. Nothing else to run.
+
+Day-to-day work happens on a branch and gets merged when it is ready. To try
+a change before merging, run it locally (see above).
+
+## One-time setup (already done)
+
+Kept for reference in case the Worker ever has to be recreated.
+
+1. **Database.** `npx wrangler d1 create tiat-staff`, paste the printed
+   `database_id` into `wrangler.jsonc`.
+
+2. **Google OAuth client.** In [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
    create a project, configure the OAuth consent screen as External with only the
    default scopes (email, profile, openid) so no verification review is needed, publish it,
    then create an OAuth client of type Web application. Add
    `https://<your-domain>/auth/callback` (and `http://localhost:5173/auth/callback`
    for local testing) as authorized redirect URIs.
 
-3. **Configure the Worker.** In `wrangler.jsonc` set `GOOGLE_CLIENT_ID` and
+3. **Worker config.** In `wrangler.jsonc` set `GOOGLE_CLIENT_ID` and
    `ADMIN_EMAILS` (comma-separated Google emails that become admins on first sign-in).
    Then `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
 
-4. **Deploy.** `npm run deploy`. Or connect the repo in the Cloudflare dashboard
-   under Workers & Pages → Create → Import a repository, which redeploys on every push.
-   Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
+4. **GitHub integration.** Workers & Pages → the Worker → Settings → Builds:
+   connect the repo, production branch `main`, deploy command as above.
 
 5. **Custom domain.** In the Worker's settings add a custom domain such as
    `staff.tiat.place`, then add that callback URL to the Google OAuth client.
 
 After that, sign in as an admin, open **Me**, and add everyone's Google email under
-"the team".
+"team".
 
 ## How it fits together
 
