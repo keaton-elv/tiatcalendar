@@ -4,7 +4,7 @@ import type { Route } from "./+types/timesheet";
 import { Button, Field } from "~/components/ui";
 import { userContext } from "~/context";
 import { addDaysToKey, todayKey, zonedInputToIso } from "~/lib/time";
-import { buildSheet, mergeShifts, sheetHtml, sheetText, type SheetField } from "~/lib/timesheet";
+import { buildSheet, mergeShifts, paymentKey, sheetHtml, sheetText, type SheetField } from "~/lib/timesheet";
 import { getTimesheetDetails, listWorkedShifts, saveTimesheetDetails, type TimesheetDetails } from "~/lib/timesheet.server";
 
 export function meta() {
@@ -83,9 +83,6 @@ function SheetLine({ label, value }: SheetField) {
     </div>
   );
 }
-
-// Payment details never go to the server. They stay in this browser, per person, so a shared device doesn't mix them up.
-const paymentKey = (userId: string) => `timesheet-payment:${userId}`;
 
 export default function Timesheet({ loaderData }: Route.ComponentProps) {
   const { today, min, max, blocks } = loaderData;

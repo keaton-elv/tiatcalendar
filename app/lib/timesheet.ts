@@ -1,6 +1,18 @@
 // Client-safe. Turns someone's shifts into the rows, totals and copyable text of a time sheet.
 import { dayKey, fmtRange, fmtSheetDay, fmtShortDate } from "./time";
 
+// Payment details never go to the server. They stay in this browser, per person so a shared device
+// doesn't mix them up, and are forgotten on sign-out.
+const PAYMENT_KEY = "timesheet-payment:";
+export const paymentKey = (userId: string) => `${PAYMENT_KEY}${userId}`;
+
+/** Forgets every saved payment detail on this browser, whoever saved it. */
+export function forgetPaymentDetails() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(PAYMENT_KEY)) localStorage.removeItem(key);
+  } catch {}
+}
+
 export type WorkedShift = { eventId: string; title: string; start: string; end: string };
 
 /** Continuous work: overlapping or back-to-back shifts merged into one stretch, so no hour is counted twice. */
