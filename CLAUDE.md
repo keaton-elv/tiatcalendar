@@ -56,6 +56,8 @@ workers/app.ts              request wrapper (security headers, cross-site check)
   Events gone from the feed become `cancelled`, never deleted.
 - **Hidden events** disappear from the week, ticker and team feed, but stay on the
   Me page and personal feed of anyone already signed up.
+- **Payment details stay in the browser.** The time sheet keeps them in
+  `localStorage`, per person. Never send them to the server or store them in D1.
 - **D1 write budget.** The sync must not write unchanged rows (see the upsert
   `WHERE` clause). Keep it that way.
 - **Security headers and the cross-site check** live in `workers/app.ts`. If you

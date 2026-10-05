@@ -1,5 +1,5 @@
-import { Fragment, useRef, useState } from "react";
-import { Link, useFetcher } from "react-router";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Link, useFetcher, useOutletContext } from "react-router";
 import type { Route } from "./+types/timesheet";
 import { Button, Field } from "~/components/ui";
 import { userContext } from "~/context";
@@ -40,7 +40,6 @@ export async function loader({ context }: Route.LoaderArgs) {
     blocks: mergeShifts(shifts),
     details: {
       name: saved?.full_name ?? user.name ?? "",
-      payment: saved?.payment ?? "",
       rate: saved?.rate_cents == null ? "" : String(saved.rate_cents / 100),
     },
   };
@@ -58,7 +57,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   const withPeriod = isDay(from) && isDay(to) && from <= to;
   await saveTimesheetDetails(user.id, {
     full_name: text("name", 100),
-    payment: text("payment", 500),
     rate_cents: rateRaw && Number.isFinite(rate) && rate >= 0 ? Math.round(Math.min(rate, 10_000) * 100) : null,
     last_from: withPeriod ? from : null,
     last_to: withPeriod ? to : null,
@@ -86,14 +84,27 @@ function SheetLine({ label, value }: SheetField) {
   );
 }
 
+// Payment details never go to the server. They stay in this browser, per person, so a shared device doesn't mix them up.
+const paymentKey = (userId: string) => `timesheet-payment:${userId}`;
+
 export default function Timesheet({ loaderData }: Route.ComponentProps) {
   const { today, min, max, blocks } = loaderData;
+  const me = useOutletContext<{ id: string }>();
   const [range, setRange] = useState(loaderData.period);
-  const [details, setDetails] = useState(loaderData.details);
-  const [detailsOpen] = useState(() => !(loaderData.details.name && loaderData.details.payment && loaderData.details.rate));
+  const [details, setDetails] = useState({ ...loaderData.details, payment: "" });
+  const [detailsOpen, setDetailsOpen] = useState(!(loaderData.details.name && loaderData.details.rate));
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const lastSaved = useRef(loaderData.details);
   const fetcher = useFetcher();
+
+  useEffect(() => {
+    let payment: string | null = null;
+    try {
+      payment = localStorage.getItem(paymentKey(me.id));
+    } catch {}
+    if (payment) setDetails((d) => ({ ...d, payment }));
+    else setDetailsOpen(true);
+  }, [me.id]);
 
   // Typing a date on a keyboard passes through odd years on the way; a reversed range is read the right way round.
   const period = range.from <= range.to ? range : { from: range.to, to: range.from };
@@ -101,16 +112,25 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
   const sheet = buildSheet({ blocks, ...period, name: details.name, payment: details.payment, rate: Number.isFinite(rate) && rate >= 0 ? rate : null });
   const empty = sheet.rows.length === 0;
 
-  const edit = (key: keyof typeof details) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setDetails((d) => ({ ...d, [key]: e.target.value }));
+  const edit = (key: "name" | "rate") => (e: React.ChangeEvent<HTMLInputElement>) => setDetails((d) => ({ ...d, [key]: e.target.value }));
+
+  function editPayment(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    const payment = e.target.value;
+    setDetails((d) => ({ ...d, payment }));
+    try {
+      if (payment) localStorage.setItem(paymentKey(me.id), payment);
+      else localStorage.removeItem(paymentKey(me.id));
+    } catch {}
+  }
 
   function save(withPeriod: boolean) {
-    lastSaved.current = details;
-    fetcher.submit({ intent: "save", ...details, ...(withPeriod ? period : {}) }, { method: "post" });
+    const { name, rate } = details;
+    lastSaved.current = { name, rate };
+    fetcher.submit({ intent: "save", name, rate, ...(withPeriod ? period : {}) }, { method: "post" });
   }
   function saveIfChanged() {
     const s = lastSaved.current;
-    if (s.name !== details.name || s.payment !== details.payment || s.rate !== details.rate) save(false);
+    if (s.name !== details.name || s.rate !== details.rate) save(false);
   }
 
   async function copy() {
@@ -182,7 +202,7 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
             <input value={details.name} onChange={edit("name")} onBlur={saveIfChanged} maxLength={100} autoComplete="name" />
           </Field>
           <Field label="payment info">
-            <textarea value={details.payment} onChange={edit("payment")} onBlur={saveIfChanged} rows={2} maxLength={500} placeholder="venmo, zelle or bank details" />
+            <textarea value={details.payment} onChange={editPayment} rows={2} maxLength={500} placeholder="venmo, zelle or bank details" />
           </Field>
           <Field label="hourly rate">
             <span className="flex items-center gap-2">

@@ -19,7 +19,8 @@ Live at https://tiat-staff.keatonelvins.workers.dev
 - Calendar feeds for your shifts and for everyone's, plus per-shift "add to
   calendar" buttons for Google and Apple.
 - Time sheets for invoicing, built from your shifts (Me → time sheet). Pick the
-  dates, then copy or print. Name, payment details and rate are remembered.
+  dates, then copy or print. Name and rate are remembered; payment details are
+  only kept in the browser, never on the server.
 
 ## Run it locally
 
