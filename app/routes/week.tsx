@@ -42,11 +42,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function Week({ loaderData }: Route.ComponentProps) {
   const me = useOutletContext<{ id: string }>();
   const { days, needsOnly, daysAhead, hiddenNotice } = loaderData;
-  const more = `/?${needsOnly ? "needs=1&" : ""}days=${Math.min(MAX_DAYS, daysAhead + STEP_DAYS)}`;
+  const nextDays = Math.min(MAX_DAYS, daysAhead + STEP_DAYS);
+  const more = `/?${needsOnly ? "needs=1&" : ""}days=${nextDays}`;
   const navigate = useNavigate();
   const navigation = useNavigation();
   const loadingMore = navigation.state === "loading" && navigation.location.pathname + navigation.location.search === more;
-  const end = useRef<HTMLAnchorElement>(null);
+  const end = useRef<HTMLDivElement>(null);
 
   // Load the next two weeks before the end of the list scrolls into view, keeping the scroll position.
   // A fresh observer after each load also keeps going while the list is still too short to scroll.
@@ -109,13 +110,18 @@ export default function Week({ loaderData }: Route.ComponentProps) {
           </ul>
         </section>
       ))}
-      {daysAhead < MAX_DAYS && (
-        <div className="mt-4 text-center text-muted">
-          <Link ref={end} to={more} replace preventScrollReset className="underline">
-            {loadingMore ? "loading…" : `show ${Math.min(MAX_DAYS, daysAhead + STEP_DAYS)} days →`}
-          </Link>
-        </div>
-      )}
+      {daysAhead < MAX_DAYS &&
+        (days.length === 0 ? (
+          <div className="mt-4 text-center">
+            <Link to={more} replace preventScrollReset className="underline">
+              show {nextDays} days →
+            </Link>
+          </div>
+        ) : (
+          <div ref={end} className="mt-4 h-6 text-center text-muted">
+            {loadingMore && "loading…"}
+          </div>
+        ))}
     </div>
   );
 }
