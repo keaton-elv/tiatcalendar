@@ -1,0 +1,97 @@
+// Client-safe. Turns someone's shifts into the rows, totals and copyable text of a time sheet.
+import { dayKey, fmtRange, fmtSheetDay, fmtShortDate } from "./time";
+
+export type WorkedShift = { eventId: string; title: string; start: string; end: string };
+
+/** Continuous work: overlapping or back-to-back shifts merged into one stretch, so no hour is counted twice. */
+export type WorkBlock = { day: string; start: string; end: string; events: { id: string; title: string }[] };
+
+export function mergeShifts(shifts: WorkedShift[]): WorkBlock[] {
+  const blocks: WorkBlock[] = [];
+  const sorted = shifts.filter((s) => s.end > s.start).sort((a, b) => a.start.localeCompare(b.start));
+  for (const s of sorted) {
+    const last = blocks.at(-1);
+    if (last && s.start <= last.end) {
+      if (s.end > last.end) last.end = s.end;
+      last.events.push({ id: s.eventId, title: s.title });
+    } else {
+      blocks.push({ day: dayKey(s.start), start: s.start, end: s.end, events: [{ id: s.eventId, title: s.title }] });
+    }
+  }
+  return blocks;
+}
+
+export type SheetField = { label: string; value: string };
+export type SheetRow = { day: string; date: string; hours: number; worked: string; events: WorkBlock["events"] };
+export type Sheet = { head: SheetField[]; rows: SheetRow[]; foot: SheetField[] };
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+export const fmtHours = (h: number) => `${h} ${h === 1 ? "hour" : "hours"}`;
+export const fmtMoney = (n: number) => usd.format(n);
+/** "$25" for whole dollars, "$22.50" otherwise. */
+export const fmtRate = (n: number) => fmtMoney(n).replace(/\.00$/, "");
+
+/** One row per day in [from, to] (inclusive day keys), laid out like the gallery's invoice template. */
+export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; payment: string; rate: number | null }): Sheet {
+  const byDay = new Map<string, WorkBlock[]>();
+  for (const b of input.blocks) {
+    if (b.day >= input.from && b.day <= input.to) byDay.set(b.day, [...(byDay.get(b.day) ?? []), b]);
+  }
+  const rows = [...byDay].map(([day, blocks]) => {
+    const minutes = blocks.reduce((sum, b) => sum + (Date.parse(b.end) - Date.parse(b.start)) / 60_000, 0);
+    const hours = round2(minutes / 60);
+    return {
+      day,
+      date: fmtSheetDay(day),
+      hours,
+      worked: `${fmtHours(hours)} (${blocks.map((b) => fmtRange(b.start, b.end)).join(", ")})`,
+      events: blocks.flatMap((b) => b.events),
+    };
+  });
+  // Totals add up the rounded rows, so the sheet sums correctly on paper.
+  const totalHours = round2(rows.reduce((sum, r) => sum + r.hours, 0));
+  return {
+    head: [
+      { label: "Invoice Period", value: `${fmtShortDate(input.from)} – ${fmtShortDate(input.to)}` },
+      { label: "Submitted by", value: input.name.trim() },
+      { label: "Payment Information", value: input.payment.trim() },
+    ],
+    rows,
+    foot: [
+      { label: "Total Hours", value: fmtHours(totalHours) },
+      { label: "Rate", value: input.rate === null ? "" : `${fmtRate(input.rate)}/hour` },
+      { label: "Total Due", value: input.rate === null ? "" : fmtMoney(round2(totalHours * input.rate)) },
+    ],
+  };
+}
+
+const textLine = (f: SheetField) => `${f.label}:${f.value.includes("\n") ? "\n" : " "}${f.value}`.trimEnd();
+
+/** Plain text, for messages and plain-text email. */
+export function sheetText(sheet: Sheet): string {
+  return [
+    ...sheet.head.map(textLine),
+    "Hours Breakdown:",
+    ...sheet.rows.map((r) => `${r.date}: ${r.worked}`),
+    "",
+    ...sheet.foot.map(textLine),
+  ].join("\n");
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const htmlLine = (f: SheetField) => `<strong>${f.label}:</strong>${f.value.includes("\n") ? "<br>" : " "}${esc(f.value).replace(/\n/g, "<br>")}`;
+const cell = 'style="border:1px solid #999;padding:4px 10px;text-align:left"';
+
+/** HTML, so pasting into a doc or an email keeps the hours as a table. */
+export function sheetHtml(sheet: Sheet): string {
+  return [
+    `<p>${sheet.head.map(htmlLine).join("<br>")}</p>`,
+    "<p><strong>Hours Breakdown:</strong></p>",
+    `<table style="border-collapse:collapse"><tr><th ${cell}>Date</th><th ${cell}>Hours Worked</th></tr>`,
+    ...sheet.rows.map((r) => `<tr><td ${cell}>${esc(r.date)}</td><td ${cell}>${esc(r.worked)}</td></tr>`),
+    "</table>",
+    `<p>${sheet.foot.map(htmlLine).join("<br>")}</p>`,
+  ].join("");
+}

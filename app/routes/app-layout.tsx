@@ -51,7 +51,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="marquee border-b border-line bg-yellow py-1.5 text-lg">
+      <div className="marquee border-b border-line bg-yellow py-1.5 text-lg print:hidden">
         <div className="marquee-track" style={{ animationDuration: `${Math.max(20, ticker.length * 10)}s` }}>
           {[0, 1].map((rep) => (
             <div key={rep} className="marquee-half" aria-hidden={rep === 1}>
@@ -72,8 +72,8 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
 
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-4 py-3">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col print:max-w-none">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper px-4 py-3 print:hidden">
           <Link to="/" className="text-2xl font-medium leading-none">
             staff.tiat
           </Link>
@@ -82,12 +82,12 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
           </Link>
         </header>
 
-        <main className="flex-1 px-4 pb-24 pt-4">
+        <main className="flex-1 px-4 pb-24 pt-4 print:p-0">
           <Outlet context={loaderData.user} />
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper">
+      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper print:hidden">
         <div className="mx-auto flex max-w-md">
           <NavLink to="/" end className={item}>
             <span className={pathname === "/" && !needs ? "font-semibold" : ""}>week</span>

@@ -18,6 +18,8 @@ Live at https://tiat-staff.keatonelvins.workers.dev
 - Admins can hide events that never need staff, one date or every date with that name.
 - Calendar feeds for your shifts and for everyone's, plus per-shift "add to
   calendar" buttons for Google and Apple.
+- Time sheets for invoicing, built from your shifts (Me → time sheet). Pick the
+  dates, then copy or print. Name, payment details and rate are remembered.
 
 ## Run it locally
 

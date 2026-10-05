@@ -102,3 +102,23 @@ export function shiftIso(iso: string, minutes: number): string {
 export function addDays(d: Date, days: number): Date {
   return new Date(d.getTime() + days * 86_400_000);
 }
+
+/** A YYYY-MM-DD day key moved by whole calendar days. */
+export function addDaysToKey(key: string, days: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** "9/3/2026" for a YYYY-MM-DD day key. */
+export function fmtShortDate(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return `${m}/${d}/${y}`;
+}
+
+const weekdayFmt = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long" });
+
+/** "Thursday, 9/3" for a YYYY-MM-DD day key, as it reads on a time sheet. */
+export function fmtSheetDay(key: string): string {
+  const [, m, d] = key.split("-").map(Number);
+  return `${weekdayFmt.format(new Date(zonedInputToIso(`${key}T12:00`)))}, ${m}/${d}`;
+}

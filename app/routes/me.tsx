@@ -142,7 +142,15 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
       {actionData && "ok" in actionData && <Notice>{actionData.ok}</Notice>}
 
       <section>
-        <SectionTitle>your shifts</SectionTitle>
+        <SectionTitle
+          right={
+            <Link to="/timesheet" className="text-muted underline">
+              time sheet →
+            </Link>
+          }
+        >
+          your shifts
+        </SectionTitle>
         {shifts.length === 0 && <p className="text-muted">nothing yet!</p>}
         <ul>
           {shifts.map((s) => (

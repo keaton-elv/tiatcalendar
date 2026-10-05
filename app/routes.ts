@@ -4,6 +4,7 @@ export default [
   layout("routes/app-layout.tsx", [
     index("routes/week.tsx"),
     route("me", "routes/me.tsx"),
+    route("timesheet", "routes/timesheet.tsx"),
     route("events/new", "routes/event-new.tsx"),
     route("events/:id", "routes/event.tsx"),
     route("events/:id/edit", "routes/event-edit.tsx"),
