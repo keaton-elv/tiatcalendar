@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/app-layout";
 import { userContext } from "~/context";
 import { loginRedirect } from "~/lib/auth.server";
@@ -16,6 +16,16 @@ const freshLuma: Route.MiddlewareFunction = async () => {
 };
 export const middleware: Route.MiddlewareFunction[] = [requireUser, freshLuma];
 
+// Scrolling the week loads more days by changing ?days=, which the marquee doesn't depend on.
+export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  const rest = (u: URL) => {
+    const p = new URLSearchParams(u.search);
+    p.delete("days");
+    return `${u.pathname}?${p}`;
+  };
+  const onlyDays = currentUrl.searchParams.get("days") !== nextUrl.searchParams.get("days") && rest(currentUrl) === rest(nextUrl);
+  return !formMethod && onlyDays ? false : defaultShouldRevalidate;
+}
 
 export async function loader({ context }: Route.LoaderArgs) {
   const user = context.get(userContext)!;

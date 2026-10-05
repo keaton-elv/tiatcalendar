@@ -1,9 +1,13 @@
-import { Link, useOutletContext } from "react-router";
+import { useEffect, useRef } from "react";
+import { Link, useNavigate, useNavigation, useOutletContext } from "react-router";
 import type { Route } from "./+types/week";
 import { Notice, Pill } from "~/components/ui";
 import { listEvents, type EventWithStaff } from "~/lib/events.server";
 import { staffing } from "~/lib/staffing";
 import { addDays, dayKey, fmtDayHeading, fmtRange, todayKey } from "~/lib/time";
+
+const MAX_DAYS = 90;
+const STEP_DAYS = 14;
 
 export function meta() {
   return [{ title: "staff.tiat" }];
@@ -13,7 +17,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const hidden = url.searchParams.get("hidden");
   const needsOnly = url.searchParams.get("needs") === "1";
-  const daysAhead = Math.min(90, Math.max(7, Number(url.searchParams.get("days") ?? 14) || 14));
+  const daysAhead = Math.min(MAX_DAYS, Math.max(7, Number(url.searchParams.get("days") ?? STEP_DAYS) || STEP_DAYS));
 
   const now = new Date();
   const events = await listEvents(new Date(now.getTime() - 6 * 3_600_000).toISOString(), addDays(now, daysAhead).toISOString());
@@ -38,7 +42,28 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function Week({ loaderData }: Route.ComponentProps) {
   const me = useOutletContext<{ id: string }>();
   const { days, needsOnly, daysAhead, hiddenNotice } = loaderData;
-  const more = `/?${needsOnly ? "needs=1&" : ""}days=${Math.min(90, daysAhead + 14)}`;
+  const more = `/?${needsOnly ? "needs=1&" : ""}days=${Math.min(MAX_DAYS, daysAhead + STEP_DAYS)}`;
+  const navigate = useNavigate();
+  const navigation = useNavigation();
+  const loadingMore = navigation.state === "loading" && navigation.location.pathname + navigation.location.search === more;
+  const end = useRef<HTMLAnchorElement>(null);
+
+  // Load the next two weeks before the end of the list scrolls into view, keeping the scroll position.
+  // A fresh observer after each load also keeps going while the list is still too short to scroll.
+  useEffect(() => {
+    const el = end.current;
+    if (!el || days.length === 0) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        navigate(more, { replace: true, preventScrollReset: true });
+      },
+      { rootMargin: "0px 0px 600px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [more, days.length, navigate]);
 
   return (
     <div>
@@ -84,10 +109,10 @@ export default function Week({ loaderData }: Route.ComponentProps) {
           </ul>
         </section>
       ))}
-      {daysAhead < 90 && (
-        <div className="mt-4 text-center">
-          <Link to={more} className="underline">
-            show {Math.min(90, daysAhead + 14)} days →
+      {daysAhead < MAX_DAYS && (
+        <div className="mt-4 text-center text-muted">
+          <Link ref={end} to={more} replace preventScrollReset className="underline">
+            {loadingMore ? "loading…" : `show ${Math.min(MAX_DAYS, daysAhead + STEP_DAYS)} days →`}
           </Link>
         </div>
       )}
