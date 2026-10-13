@@ -30,7 +30,7 @@ app/lib/events.server.ts    events, assignments, hide/unhide queries
 app/lib/ics.server.ts       outbound calendar feeds
 app/lib/time.ts             UTC storage <-> America/Los_Angeles display
 app/lib/staffing.ts         pill state from needed/claimed (client-safe)
-app/lib/timesheet.ts        hours, totals and copy text for time sheets (client-safe)
+app/lib/timesheet.ts        hours, totals, the hourly rate and copy text for time sheets (client-safe)
 app/lib/timesheet.server.ts worked shifts and saved time sheet details
 app/components/ui.tsx       Pill, Button, LinkButton, Field, SectionTitle, Notice
 migrations/                 plain SQL, numbered, applied by Wrangler

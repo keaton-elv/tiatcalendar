@@ -37,6 +37,9 @@ export type SheetField = { label: string; value: string };
 export type SheetRow = { day: string; date: string; hours: number; worked: string; events: WorkBlock["events"] };
 export type Sheet = { head: SheetField[]; rows: SheetRow[]; foot: SheetField[] };
 
+/** What the gallery pays per hour, for everyone. Change it here. */
+export const HOURLY_RATE = 22;
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -46,7 +49,7 @@ export const fmtMoney = (n: number) => usd.format(n);
 export const fmtRate = (n: number) => fmtMoney(n).replace(/\.00$/, "");
 
 /** One row per day in [from, to] (inclusive day keys), laid out like the gallery's invoice template. */
-export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; payment: string; rate: number | null }): Sheet {
+export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; payment: string }): Sheet {
   const byDay = new Map<string, WorkBlock[]>();
   for (const b of input.blocks) {
     if (b.day >= input.from && b.day <= input.to) byDay.set(b.day, [...(byDay.get(b.day) ?? []), b]);
@@ -73,8 +76,8 @@ export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: strin
     rows,
     foot: [
       { label: "Total Hours", value: fmtHours(totalHours) },
-      { label: "Rate", value: input.rate === null ? "" : `${fmtRate(input.rate)}/hour` },
-      { label: "Total Due", value: input.rate === null ? "" : fmtMoney(round2(totalHours * input.rate)) },
+      { label: "Rate", value: `${fmtRate(HOURLY_RATE)}/hour` },
+      { label: "Total Due", value: fmtMoney(round2(totalHours * HOURLY_RATE)) },
     ],
   };
 }

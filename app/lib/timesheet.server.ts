@@ -3,30 +3,29 @@ import type { WorkedShift } from "./timesheet";
 
 export type TimesheetDetails = {
   full_name: string | null;
-  rate_cents: number | null;
   last_from: string | null;
   last_to: string | null;
 };
 
 export async function getTimesheetDetails(userId: string): Promise<TimesheetDetails | null> {
   return db()
-    .prepare("SELECT full_name, rate_cents, last_from, last_to FROM timesheet_details WHERE user_id = ?1")
+    .prepare("SELECT full_name, last_from, last_to FROM timesheet_details WHERE user_id = ?1")
     .bind(userId)
     .first<TimesheetDetails>();
 }
 
-/** Saves someone's name and rate. The period only changes when one is given (on copy or print, not on every edit). */
+/** Saves someone's name. The period only changes when one is given (on copy or print, not on every edit). */
 export async function saveTimesheetDetails(userId: string, d: TimesheetDetails) {
   await db()
     .prepare(
-      `INSERT INTO timesheet_details (user_id, full_name, rate_cents, last_from, last_to, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+      `INSERT INTO timesheet_details (user_id, full_name, last_from, last_to, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5)
        ON CONFLICT(user_id) DO UPDATE SET
-         full_name = excluded.full_name, rate_cents = excluded.rate_cents,
+         full_name = excluded.full_name,
          last_from = COALESCE(excluded.last_from, last_from), last_to = COALESCE(excluded.last_to, last_to),
          updated_at = excluded.updated_at`,
     )
-    .bind(userId, d.full_name, d.rate_cents, d.last_from, d.last_to, nowIso())
+    .bind(userId, d.full_name, d.last_from, d.last_to, nowIso())
     .run();
 }
 

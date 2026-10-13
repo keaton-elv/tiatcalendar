@@ -38,10 +38,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     max,
     period: { from: period.from < min ? min : period.from, to: period.to > max ? max : period.to },
     blocks: mergeShifts(shifts),
-    details: {
-      name: saved?.full_name ?? user.name ?? "",
-      rate: saved?.rate_cents == null ? "" : String(saved.rate_cents / 100),
-    },
+    name: saved?.full_name ?? user.name ?? "",
   };
 }
 
@@ -49,15 +46,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   const user = context.get(userContext)!;
   const form = await request.formData();
   if (form.get("intent") !== "save") return { error: "unknown action" };
-  const text = (key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max) || null;
-  const rateRaw = String(form.get("rate") ?? "").trim();
-  const rate = Number(rateRaw);
   const from = String(form.get("from") ?? "");
   const to = String(form.get("to") ?? "");
   const withPeriod = isDay(from) && isDay(to) && from <= to;
   await saveTimesheetDetails(user.id, {
-    full_name: text("name", 100),
-    rate_cents: rateRaw && Number.isFinite(rate) && rate >= 0 ? Math.round(Math.min(rate, 10_000) * 100) : null,
+    full_name: String(form.get("name") ?? "").trim().slice(0, 100) || null,
     last_from: withPeriod ? from : null,
     last_to: withPeriod ? to : null,
   });
@@ -88,10 +81,10 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
   const { today, min, max, blocks } = loaderData;
   const me = useOutletContext<{ id: string }>();
   const [range, setRange] = useState(loaderData.period);
-  const [details, setDetails] = useState({ ...loaderData.details, payment: "" });
-  const [detailsOpen, setDetailsOpen] = useState(!(loaderData.details.name && loaderData.details.rate));
+  const [details, setDetails] = useState({ name: loaderData.name, payment: "" });
+  const [detailsOpen, setDetailsOpen] = useState(!loaderData.name);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  const lastSaved = useRef(loaderData.details);
+  const savedName = useRef(loaderData.name);
   const fetcher = useFetcher();
 
   useEffect(() => {
@@ -105,11 +98,8 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
 
   // Typing a date on a keyboard passes through odd years on the way; a reversed range is read the right way round.
   const period = range.from <= range.to ? range : { from: range.to, to: range.from };
-  const rate = details.rate.trim() === "" ? NaN : Number(details.rate);
-  const sheet = buildSheet({ blocks, ...period, name: details.name, payment: details.payment, rate: Number.isFinite(rate) && rate >= 0 ? rate : null });
+  const sheet = buildSheet({ blocks, ...period, ...details });
   const empty = sheet.rows.length === 0;
-
-  const edit = (key: "name" | "rate") => (e: React.ChangeEvent<HTMLInputElement>) => setDetails((d) => ({ ...d, [key]: e.target.value }));
 
   function editPayment(e: React.ChangeEvent<HTMLTextAreaElement>) {
     const payment = e.target.value;
@@ -121,13 +111,8 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
   }
 
   function save(withPeriod: boolean) {
-    const { name, rate } = details;
-    lastSaved.current = { name, rate };
-    fetcher.submit({ intent: "save", name, rate, ...(withPeriod ? period : {}) }, { method: "post" });
-  }
-  function saveIfChanged() {
-    const s = lastSaved.current;
-    if (s.name !== details.name || s.rate !== details.rate) save(false);
+    savedName.current = details.name;
+    fetcher.submit({ intent: "save", name: details.name, ...(withPeriod ? period : {}) }, { method: "post" });
   }
 
   async function copy() {
@@ -196,16 +181,16 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
         <summary className="cursor-pointer text-muted underline">your details</summary>
         <div className="mt-3 flex flex-col gap-3">
           <Field label="full name">
-            <input value={details.name} onChange={edit("name")} onBlur={saveIfChanged} maxLength={100} autoComplete="name" />
+            <input
+              value={details.name}
+              onChange={(e) => setDetails((d) => ({ ...d, name: e.target.value }))}
+              onBlur={() => details.name !== savedName.current && save(false)}
+              maxLength={100}
+              autoComplete="name"
+            />
           </Field>
           <Field label="payment info">
             <textarea value={details.payment} onChange={editPayment} rows={2} maxLength={500} placeholder="venmo, zelle or bank details" />
-          </Field>
-          <Field label="hourly rate">
-            <span className="flex items-center gap-2">
-              <span className="text-xl">$</span>
-              <input type="number" inputMode="decimal" min={0} step="0.01" value={details.rate} onChange={edit("rate")} onBlur={saveIfChanged} className="w-28" />
-            </span>
           </Field>
         </div>
       </details>
