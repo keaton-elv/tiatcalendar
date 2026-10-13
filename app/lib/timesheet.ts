@@ -1,10 +1,45 @@
 // Client-safe. Turns someone's shifts into the rows, totals and copyable text of a time sheet.
 import { dayKey, fmtRange, fmtSheetDay, fmtShortDate } from "./time";
 
-// Payment details never go to the server. They stay in this browser, per person so a shared device
+// Bank details never go to the server. They stay in this browser, per person so a shared device
 // doesn't mix them up, and are forgotten on sign-out.
 const PAYMENT_KEY = "timesheet-payment:";
-export const paymentKey = (userId: string) => `${PAYMENT_KEY}${userId}`;
+const paymentKey = (userId: string) => `${PAYMENT_KEY}${userId}`;
+
+/** What Mercury needs to pay someone by ACH. The name on the account is the sheet's "Submitted by". */
+export type BankAccount = { routing: string; account: string; type: "checking" | "savings" };
+export const noBank: BankAccount = { routing: "", account: "", type: "checking" };
+
+/** US routing numbers are 9 digits with a weighted checksum, which catches most typos. */
+export function validRouting(n: string): boolean {
+  if (!/^\d{9}$/.test(n)) return false;
+  const d = [...n].map(Number);
+  return (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + d[2] + d[5] + d[8]) % 10 === 0;
+}
+export const validAccount = (n: string) => /^\d{4,17}$/.test(n);
+
+export function loadBank(userId: string): BankAccount | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(paymentKey(userId)) ?? "null");
+    if (typeof v?.routing === "string" && typeof v?.account === "string") {
+      return { routing: v.routing, account: v.account, type: v.type === "savings" ? "savings" : "checking" };
+    }
+  } catch {}
+  return null;
+}
+
+export function saveBank(userId: string, bank: BankAccount) {
+  try {
+    if (bank.routing || bank.account) localStorage.setItem(paymentKey(userId), JSON.stringify(bank));
+    else localStorage.removeItem(paymentKey(userId));
+  } catch {}
+}
+
+/** The payment lines on the sheet, or nothing until both numbers look right. */
+export function bankLines(bank: BankAccount): string {
+  if (!validRouting(bank.routing) || !validAccount(bank.account)) return "";
+  return [`Routing number: ${bank.routing}`, `Account number: ${bank.account}`, `Account type: ${bank.type === "savings" ? "Savings" : "Checking"}`].join("\n");
+}
 
 /** Forgets every saved payment detail on this browser, whoever saved it. */
 export function forgetPaymentDetails() {
@@ -49,7 +84,7 @@ export const fmtMoney = (n: number) => usd.format(n);
 export const fmtRate = (n: number) => fmtMoney(n).replace(/\.00$/, "");
 
 /** One row per day in [from, to] (inclusive day keys), laid out like the gallery's invoice template. */
-export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; payment: string }): Sheet {
+export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; bank: BankAccount }): Sheet {
   const byDay = new Map<string, WorkBlock[]>();
   for (const b of input.blocks) {
     if (b.day >= input.from && b.day <= input.to) byDay.set(b.day, [...(byDay.get(b.day) ?? []), b]);
@@ -71,7 +106,7 @@ export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: strin
     head: [
       { label: "Invoice Period", value: `${fmtShortDate(input.from)} – ${fmtShortDate(input.to)}` },
       { label: "Submitted by", value: input.name.trim() },
-      { label: "Payment Information", value: input.payment.trim() },
+      { label: "Payment Information", value: bankLines(input.bank) },
     ],
     rows,
     foot: [

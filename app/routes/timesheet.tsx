@@ -4,7 +4,19 @@ import type { Route } from "./+types/timesheet";
 import { Button, Field } from "~/components/ui";
 import { userContext } from "~/context";
 import { addDaysToKey, todayKey, zonedInputToIso } from "~/lib/time";
-import { buildSheet, mergeShifts, paymentKey, sheetHtml, sheetText, type SheetField } from "~/lib/timesheet";
+import {
+  bankLines,
+  buildSheet,
+  loadBank,
+  mergeShifts,
+  noBank,
+  saveBank,
+  sheetHtml,
+  sheetText,
+  validRouting,
+  type BankAccount,
+  type SheetField,
+} from "~/lib/timesheet";
 import { getTimesheetDetails, listWorkedShifts, saveTimesheetDetails, type TimesheetDetails } from "~/lib/timesheet.server";
 
 export function meta() {
@@ -67,6 +79,21 @@ function presets(today: string) {
   ];
 }
 
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={`cursor-pointer rounded-md border px-2.5 py-0.5 transition-colors ${on ? "border-ink text-ink" : "border-faint text-muted hover:border-mid"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const digits = (v: string, max: number) => v.replace(/\D/g, "").slice(0, max);
+
 function SheetLine({ label, value }: SheetField) {
   return (
     <div className="whitespace-pre-line break-words">
@@ -81,38 +108,33 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
   const { today, min, max, blocks } = loaderData;
   const me = useOutletContext<{ id: string }>();
   const [range, setRange] = useState(loaderData.period);
-  const [details, setDetails] = useState({ name: loaderData.name, payment: "" });
+  const [name, setName] = useState(loaderData.name);
+  const [bank, setBank] = useState<BankAccount>(noBank);
   const [detailsOpen, setDetailsOpen] = useState(!loaderData.name);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const savedName = useRef(loaderData.name);
   const fetcher = useFetcher();
 
   useEffect(() => {
-    let payment: string | null = null;
-    try {
-      payment = localStorage.getItem(paymentKey(me.id));
-    } catch {}
-    if (payment) setDetails((d) => ({ ...d, payment }));
-    else setDetailsOpen(true);
+    const saved = loadBank(me.id);
+    if (saved) setBank(saved);
+    if (!saved || !bankLines(saved)) setDetailsOpen(true);
   }, [me.id]);
 
   // Typing a date on a keyboard passes through odd years on the way; a reversed range is read the right way round.
   const period = range.from <= range.to ? range : { from: range.to, to: range.from };
-  const sheet = buildSheet({ blocks, ...period, ...details });
+  const sheet = buildSheet({ blocks, ...period, name, bank });
   const empty = sheet.rows.length === 0;
 
-  function editPayment(e: React.ChangeEvent<HTMLTextAreaElement>) {
-    const payment = e.target.value;
-    setDetails((d) => ({ ...d, payment }));
-    try {
-      if (payment) localStorage.setItem(paymentKey(me.id), payment);
-      else localStorage.removeItem(paymentKey(me.id));
-    } catch {}
+  function editBank(change: Partial<BankAccount>) {
+    const next = { ...bank, ...change };
+    setBank(next);
+    saveBank(me.id, next);
   }
 
   function save(withPeriod: boolean) {
-    savedName.current = details.name;
-    fetcher.submit({ intent: "save", name: details.name, ...(withPeriod ? period : {}) }, { method: "post" });
+    savedName.current = name;
+    fetcher.submit({ intent: "save", name, ...(withPeriod ? period : {}) }, { method: "post" });
   }
 
   async function copy() {
@@ -137,7 +159,7 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
     save(true);
     // The page title becomes the PDF's file name.
     const title = document.title;
-    document.title = ["time sheet", details.name.trim(), `${period.from} to ${period.to}`].filter(Boolean).join(" ");
+    document.title = ["time sheet", name.trim(), `${period.from} to ${period.to}`].filter(Boolean).join(" ");
     window.addEventListener("afterprint", () => (document.title = title), { once: true });
     window.print();
   }
@@ -161,19 +183,11 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
           </Field>
         </div>
         <div className="flex flex-wrap gap-2">
-          {presets(today).map((p) => {
-            const on = p.from === range.from && p.to === range.to;
-            return (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => setRange({ from: p.from, to: p.to })}
-                className={`cursor-pointer rounded-md border px-2.5 py-0.5 transition-colors ${on ? "border-ink text-ink" : "border-faint text-muted hover:border-mid"}`}
-              >
-                {p.label}
-              </button>
-            );
-          })}
+          {presets(today).map((p) => (
+            <Chip key={p.label} on={p.from === range.from && p.to === range.to} onClick={() => setRange({ from: p.from, to: p.to })}>
+              {p.label}
+            </Chip>
+          ))}
         </div>
       </section>
 
@@ -181,17 +195,21 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
         <summary className="cursor-pointer text-muted underline">your details</summary>
         <div className="mt-3 flex flex-col gap-3">
           <Field label="full name">
-            <input
-              value={details.name}
-              onChange={(e) => setDetails((d) => ({ ...d, name: e.target.value }))}
-              onBlur={() => details.name !== savedName.current && save(false)}
-              maxLength={100}
-              autoComplete="name"
-            />
+            <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== savedName.current && save(false)} maxLength={100} autoComplete="name" />
           </Field>
-          <Field label="payment info">
-            <textarea value={details.payment} onChange={editPayment} rows={2} maxLength={500} placeholder="venmo, zelle or bank details" />
+          <Field label="routing number" hint={bank.routing.length === 9 && !validRouting(bank.routing) ? "check this number" : undefined}>
+            <input value={bank.routing} onChange={(e) => editBank({ routing: digits(e.target.value, 9) })} inputMode="numeric" autoComplete="off" />
           </Field>
+          <Field label="account number">
+            <input value={bank.account} onChange={(e) => editBank({ account: digits(e.target.value, 17) })} inputMode="numeric" autoComplete="off" />
+          </Field>
+          <div className="flex gap-2">
+            {(["checking", "savings"] as const).map((type) => (
+              <Chip key={type} on={bank.type === type} onClick={() => editBank({ type })}>
+                {type}
+              </Chip>
+            ))}
+          </div>
         </div>
       </details>
 

@@ -20,8 +20,8 @@ Live at https://tiat-staff.keatonelvins.workers.dev
   calendar" buttons for Google and Apple.
 - Time sheets for invoicing, built from your shifts (Me → time sheet). Pick the
   dates, then copy or print. The rate is $22/hour for everyone. Your name is
-  remembered; payment details are only kept in the browser until you sign out,
-  never on the server.
+  remembered; bank details (routing and account number, for Mercury) are only
+  kept in the browser until you sign out, never on the server.
 
 ## Run it locally
 
