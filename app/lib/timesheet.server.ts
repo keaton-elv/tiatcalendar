@@ -14,7 +14,7 @@ export async function getTimesheetDetails(userId: string): Promise<TimesheetDeta
     .first<TimesheetDetails>();
 }
 
-/** Saves someone's name. The period only changes when one is given (on copy or print, not on every edit). */
+/** Saves someone's name. The period only changes when one is given (on copy or pdf, not on every edit). */
 export async function saveTimesheetDetails(userId: string, d: TimesheetDetails) {
   await db()
     .prepare(

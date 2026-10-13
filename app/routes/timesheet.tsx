@@ -187,7 +187,8 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
     });
   }
 
-  function print() {
+  // Opens the browser's print dialog, which is how a page saves itself as a PDF ("save as pdf", or share on a phone).
+  function savePdf() {
     save(true);
     // The page title becomes the PDF's file name.
     const title = document.title;
@@ -333,8 +334,8 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
 
       <div className="flex flex-col gap-3 print:hidden">
         <div className="flex gap-3">
-          <Button type="button" onClick={print} disabled={empty} className="flex-1">
-            print / pdf
+          <Button type="button" onClick={savePdf} disabled={empty} className="flex-1">
+            pdf
           </Button>
           <Button type="button" variant="secondary" onClick={copy} disabled={empty}>
             {copyState === "done" ? "copied ✓" : copyState === "failed" ? "couldn't copy" : "copy"}
