@@ -58,7 +58,7 @@ workers/app.ts              request wrapper (security headers, cross-site check)
   Me page and personal feed of anyone already signed up.
 - **Bank details stay in the browser.** The time sheet keeps routing and account
   numbers in `localStorage`, per person, cleared on sign-out. Never send them to
-  the server or store them in D1.
+  the server or store them in D1. Hand fixes and added hours live there too.
 - **D1 write budget.** The sync must not write unchanged rows (see the upsert
   `WHERE` clause). Keep it that way.
 - **Security headers and the cross-site check** live in `workers/app.ts`. If you

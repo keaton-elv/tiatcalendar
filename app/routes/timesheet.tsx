@@ -6,17 +6,23 @@ import { userContext } from "~/context";
 import { addDaysToKey, isoToZonedInput, todayKey, zonedInputToIso } from "~/lib/time";
 import {
   BILLS_INBOX,
+  addedBlock,
   bankLines,
   buildSheet,
   loadBank,
+  loadFixes,
   mergeShifts,
   noBank,
+  noFixes,
   retime,
   saveBank,
+  saveFixes,
   sheetHtml,
   sheetText,
   validRouting,
+  type AddedHours,
   type BankAccount,
+  type Fixes,
   type SheetField,
   type WorkBlock,
 } from "~/lib/timesheet";
@@ -153,10 +159,10 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
   const [detailsOpen, setDetailsOpen] = useState(!loaderData.name);
   const [copyState, flashCopy] = useFlash();
   const [inboxState, flashInbox] = useFlash();
-  // Hand fixes before sending, keyed by each stretch's original start. They change the sheet, not the shifts.
-  const [times, setTimes] = useState<Record<string, { start: string; end: string }>>({});
-  const [skipped, setSkipped] = useState<string[]>([]);
+  // Fixes before sending change the sheet, not the shifts on the board.
+  const [fixes, setFixes] = useState<Fixes>(noFixes);
   const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Omit<AddedHours, "id"> | null>(null);
   const savedName = useRef(loaderData.name);
   const fetcher = useFetcher();
 
@@ -164,22 +170,47 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
     const saved = loadBank(me.id);
     if (saved) setBank(saved);
     if (!saved || !bankLines(saved)) setDetailsOpen(true);
+    setFixes(loadFixes(me.id));
   }, [me.id]);
 
   // Typing a date on a keyboard passes through odd years on the way; a reversed range is read the right way round.
   const period = range.from <= range.to ? range : { from: range.to, to: range.from };
-  const timesOf = (b: WorkBlock) => times[b.start] ?? { start: clock(b.start), end: clock(b.end) };
-  const fixed = blocks.map((b) => (times[b.start] ? retime(b, times[b.start].start, times[b.start].end) : b));
-  const sheet = buildSheet({ blocks: fixed, ...period, name, bank, skipped });
+  const timesOf = (b: WorkBlock) => fixes.times[b.start] ?? { start: clock(b.start), end: clock(b.end) };
+  const fixed = [
+    ...blocks.map((b) => (fixes.times[b.start] ? retime(b, fixes.times[b.start].start, fixes.times[b.start].end) : b)),
+    ...fixes.added.map(addedBlock),
+  ];
+  const sheet = buildSheet({ blocks: fixed, ...period, name, bank, skipped: fixes.skipped });
   const empty = !sheet.rows.some((r) => r.included);
-  const edited = (day: string) => skipped.includes(day) || blocks.some((b) => b.day === day && times[b.start]);
+  const edited = (day: string) => fixes.skipped.includes(day) || blocks.some((b) => b.day === day && fixes.times[b.start]);
+  const addedOn = (day: string) => fixes.added.filter((a) => a.day === day);
+  const notes = (day: string) => [addedOn(day).length > 0 && "added", edited(day) && "edited"].filter(Boolean).join(" · ");
+  const draftReady =
+    draft && isDay(draft.day) && draft.day >= period.from && draft.day <= period.to && isTime(draft.start) && isTime(draft.end) && draft.start !== draft.end;
 
+  function fix(change: (f: Fixes) => Fixes) {
+    const next = change(fixes);
+    setFixes(next);
+    saveFixes(me.id, next);
+  }
   function setTime(b: WorkBlock, which: "start" | "end", value: string) {
-    if (isTime(value)) setTimes((t) => ({ ...t, [b.start]: { ...timesOf(b), [which]: value } }));
+    if (isTime(value)) fix((f) => ({ ...f, times: { ...f.times, [b.start]: { ...timesOf(b), [which]: value } } }));
+  }
+  function setAdded(id: string, which: "start" | "end", value: string) {
+    if (isTime(value)) fix((f) => ({ ...f, added: f.added.map((a) => (a.id === id ? { ...a, [which]: value } : a)) }));
+  }
+  function toggleSkip(day: string) {
+    fix((f) => ({ ...f, skipped: f.skipped.includes(day) ? f.skipped.filter((d) => d !== day) : [...f.skipped, day] }));
   }
   function resetDay(day: string) {
-    setTimes((t) => Object.fromEntries(Object.entries(t).filter(([start]) => !blocks.some((b) => b.start === start && b.day === day))));
-    setSkipped((s) => s.filter((d) => d !== day));
+    const starts = new Set(blocks.filter((b) => b.day === day).map((b) => b.start));
+    fix((f) => ({ ...f, times: Object.fromEntries(Object.entries(f.times).filter(([start]) => !starts.has(start))), skipped: f.skipped.filter((d) => d !== day) }));
+  }
+  function addDraft() {
+    if (!draft || !draftReady) return;
+    const id = Math.random().toString(36).slice(2, 10);
+    fix((f) => ({ ...f, added: [...f.added, { id, ...draft }], skipped: f.skipped.filter((d) => d !== draft.day) }));
+    setDraft(null);
   }
 
   function editBank(change: Partial<BankAccount>) {
@@ -301,7 +332,7 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
                               </Link>
                             </Fragment>
                           ))}
-                          {edited(r.day) && " · edited"}
+                          {notes(r.day) && (r.events.length ? ` · ${notes(r.day)}` : notes(r.day))}
                         </span>
                         {editing !== r.day && (
                           <button type="button" onClick={() => setEditing(r.day)} className="shrink-0 cursor-pointer underline">
@@ -324,8 +355,18 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
                                 <input type="time" aria-label="end" value={timesOf(b).end} onChange={(e) => setTime(b, "end", e.target.value)} className="min-w-0 flex-1" />
                               </div>
                             ))}
+                          {addedOn(r.day).map((a) => (
+                            <div key={a.id} className="flex items-center gap-2">
+                              <input type="time" aria-label="start" value={a.start} onChange={(e) => setAdded(a.id, "start", e.target.value)} className="min-w-0 flex-1" />
+                              <span>–</span>
+                              <input type="time" aria-label="end" value={a.end} onChange={(e) => setAdded(a.id, "end", e.target.value)} className="min-w-0 flex-1" />
+                              <button type="button" onClick={() => fix((f) => ({ ...f, added: f.added.filter((x) => x.id !== a.id) }))} className="cursor-pointer px-1 text-sm text-muted underline">
+                                remove
+                              </button>
+                            </div>
+                          ))}
                           <div className="flex items-center gap-2 text-sm">
-                            <Chip on={skipped.includes(r.day)} onClick={() => setSkipped((s) => (s.includes(r.day) ? s.filter((d) => d !== r.day) : [...s, r.day]))}>
+                            <Chip on={fixes.skipped.includes(r.day)} onClick={() => toggleSkip(r.day)}>
                               skip
                             </Chip>
                             {edited(r.day) && (
@@ -345,6 +386,32 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
               ))}
             </tbody>
           </table>
+        )}
+        {draft ? (
+          <div className="mt-3 flex flex-col gap-2 print:hidden">
+            <input type="date" aria-label="day" value={draft.day} min={period.from} max={period.to} onChange={(e) => isDay(e.target.value) && setDraft({ ...draft, day: e.target.value })} />
+            <div className="flex items-center gap-2">
+              <input type="time" aria-label="start" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} className="min-w-0 flex-1" />
+              <span>–</span>
+              <input type="time" aria-label="end" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} className="min-w-0 flex-1" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="secondary" onClick={addDraft} disabled={!draftReady} className="px-3 py-1 text-sm">
+                add
+              </Button>
+              <button type="button" onClick={() => setDraft(null)} className="cursor-pointer px-1 text-sm text-muted underline">
+                cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setDraft({ day: today >= period.from && today <= period.to ? today : period.to, start: "", end: "" })}
+            className="mt-2 cursor-pointer text-sm text-muted underline print:hidden"
+          >
+            + add hours
+          </button>
         )}
         <div className="mt-4 flex flex-col gap-1">
           {sheet.foot.map((f) => (

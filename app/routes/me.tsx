@@ -8,7 +8,7 @@ import { db, randomToken, type User } from "~/lib/db.server";
 import { getEvent, listHidden, listShifts, unhideEvent, type HiddenSummary } from "~/lib/events.server";
 import { lastLumaSync, syncLuma } from "~/lib/luma.server";
 import { fmtDateTime, fmtTime } from "~/lib/time";
-import { forgetPaymentDetails } from "~/lib/timesheet";
+import { forgetTimesheets } from "~/lib/timesheet";
 
 export function meta() {
   return [{ title: "me · staff.tiat" }];
@@ -116,7 +116,7 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
       <header>
         <div className="flex items-baseline justify-between">
           <h1 className="break-words text-3xl font-semibold leading-tight">{me.name}</h1>
-          <Form method="post" action="/logout" onSubmit={forgetPaymentDetails}>
+          <Form method="post" action="/logout" onSubmit={forgetTimesheets}>
             <Button type="submit" variant="ghost" className="whitespace-nowrap px-2 py-1 text-sm">
               sign out
             </Button>

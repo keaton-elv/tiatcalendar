@@ -2,9 +2,10 @@
 import { addDaysToKey, dayKey, fmtRange, fmtSheetDay, fmtShortDate, zonedInputToIso } from "./time";
 
 // Bank details never go to the server. They stay in this browser, per person so a shared device
-// doesn't mix them up, and are forgotten on sign-out.
-const PAYMENT_KEY = "timesheet-payment:";
-const paymentKey = (userId: string) => `${PAYMENT_KEY}${userId}`;
+// doesn't mix them up, and are forgotten on sign-out. Fixes to a sheet are kept the same way.
+const STORAGE_PREFIX = "timesheet-";
+const paymentKey = (userId: string) => `${STORAGE_PREFIX}payment:${userId}`;
+const fixesKey = (userId: string) => `${STORAGE_PREFIX}fixes:${userId}`;
 
 /** What Mercury needs to pay someone by ACH. The name on the account is the sheet's "Submitted by". */
 export type BankAccount = { routing: string; account: string; type: "checking" | "savings" };
@@ -41,10 +42,32 @@ export function bankLines(bank: BankAccount): string {
   return [`Routing number: ${bank.routing}`, `Account number: ${bank.account}`, `Account type: ${bank.type === "savings" ? "Savings" : "Checking"}`].join("\n");
 }
 
-/** Forgets every saved payment detail on this browser, whoever saved it. */
-export function forgetPaymentDetails() {
+/** Forgets every saved bank detail and sheet fix on this browser, whoever saved them. */
+export function forgetTimesheets() {
   try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith(PAYMENT_KEY)) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) if (key.startsWith(STORAGE_PREFIX)) localStorage.removeItem(key);
+  } catch {}
+}
+
+/** "HH:MM" start and end on a stretch's own day. */
+export type Times = { start: string; end: string };
+/** Hours worked that aren't on the board, for the sheet only. */
+export type AddedHours = Times & { id: string; day: string };
+/** Changes made before sending: shifts retimed (keyed by their original start), days skipped, hours added. */
+export type Fixes = { times: Record<string, Times>; skipped: string[]; added: AddedHours[] };
+export const noFixes: Fixes = { times: {}, skipped: [], added: [] };
+
+export function loadFixes(userId: string): Fixes {
+  try {
+    const v = JSON.parse(localStorage.getItem(fixesKey(userId)) ?? "null");
+    if (v && typeof v.times === "object" && Array.isArray(v.skipped) && Array.isArray(v.added)) return v as Fixes;
+  } catch {}
+  return noFixes;
+}
+
+export function saveFixes(userId: string, fixes: Fixes) {
+  try {
+    localStorage.setItem(fixesKey(userId), JSON.stringify(fixes));
   } catch {}
 }
 
@@ -78,6 +101,8 @@ export function retime(b: WorkBlock, start: string, end: string): WorkBlock {
     end: zonedInputToIso(`${end < start ? addDaysToKey(b.day, 1) : b.day}T${end}`),
   };
 }
+
+export const addedBlock = (a: AddedHours): WorkBlock => retime({ day: a.day, start: "", end: "", events: [] }, a.start, a.end);
 
 export type SheetField = { label: string; value: string };
 /** `included` is false for a day left off the sheet: skipped by hand, or edited down to no hours. */
