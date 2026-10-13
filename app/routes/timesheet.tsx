@@ -22,8 +22,9 @@ import {
 } from "~/lib/timesheet";
 import { getTimesheetDetails, listWorkedShifts, saveTimesheetDetails, type TimesheetDetails } from "~/lib/timesheet.server";
 
+// No title here: the page renders its own, below.
 export function meta() {
-  return [{ title: "time sheet · staff.tiat" }];
+  return [];
 }
 
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -114,6 +115,25 @@ function useFlash() {
   return [state, flash] as const;
 }
 
+const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.75, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+
+function CopyIcon() {
+  return (
+    <svg {...icon}>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
 function SheetLine({ label, value }: SheetField) {
   return (
     <div className="whitespace-pre-line break-words">
@@ -187,18 +207,19 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
     });
   }
 
+  // The page title becomes the PDF's file name. It follows the sheet at all times because a phone names the
+  // file when you share from the print preview, well after the button was tapped.
+  const fileName = ["time sheet", name.trim(), `${period.from} to ${period.to}`].filter(Boolean).join(" ");
+
   // Opens the browser's print dialog, which is how a page saves itself as a PDF ("save as pdf", or share on a phone).
   function savePdf() {
     save(true);
-    // The page title becomes the PDF's file name.
-    const title = document.title;
-    document.title = ["time sheet", name.trim(), `${period.from} to ${period.to}`].filter(Boolean).join(" ");
-    window.addEventListener("afterprint", () => (document.title = title), { once: true });
     window.print();
   }
 
   return (
     <div className="flex flex-col gap-5">
+      <title>{fileName}</title>
       <header className="print:hidden">
         <Link to="/me" className="text-muted underline">
           ← me
@@ -333,19 +354,29 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
       </section>
 
       <div className="flex flex-col gap-3 print:hidden">
+        <div>
+          <span className="mb-1 block text-muted">send to</span>
+          <button
+            type="button"
+            onClick={() => flashInbox(() => navigator.clipboard.writeText(BILLS_INBOX))}
+            aria-label={`copy ${BILLS_INBOX}`}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-faint px-3 py-2 text-left transition-colors hover:border-mid"
+          >
+            <span className="truncate">{BILLS_INBOX}</span>
+            <span className="flex shrink-0 items-center gap-1 text-muted">
+              {inboxState === "failed" && <span className="text-sm">couldn't copy</span>}
+              {inboxState === "done" ? <CheckIcon /> : <CopyIcon />}
+            </span>
+          </button>
+        </div>
         <div className="flex gap-3">
           <Button type="button" onClick={savePdf} disabled={empty} className="flex-1">
             pdf
           </Button>
           <Button type="button" variant="secondary" onClick={copy} disabled={empty}>
-            {copyState === "done" ? "copied ✓" : copyState === "failed" ? "couldn't copy" : "copy"}
+            {copyState === "done" ? "copied ✓" : copyState === "failed" ? "couldn't copy" : "copy text"}
           </Button>
         </div>
-        <button type="button" onClick={() => flashInbox(() => navigator.clipboard.writeText(BILLS_INBOX))} className="cursor-pointer self-start text-muted hover:text-ink">
-          → <span className="underline">{BILLS_INBOX}</span>
-          {inboxState === "done" && " · copied ✓"}
-          {inboxState === "failed" && " · couldn't copy"}
-        </button>
       </div>
     </div>
   );
