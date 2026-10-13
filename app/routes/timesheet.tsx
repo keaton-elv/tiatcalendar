@@ -3,19 +3,22 @@ import { Link, useFetcher, useOutletContext } from "react-router";
 import type { Route } from "./+types/timesheet";
 import { Button, Field } from "~/components/ui";
 import { userContext } from "~/context";
-import { addDaysToKey, todayKey, zonedInputToIso } from "~/lib/time";
+import { addDaysToKey, isoToZonedInput, todayKey, zonedInputToIso } from "~/lib/time";
 import {
+  BILLS_INBOX,
   bankLines,
   buildSheet,
   loadBank,
   mergeShifts,
   noBank,
+  retime,
   saveBank,
   sheetHtml,
   sheetText,
   validRouting,
   type BankAccount,
   type SheetField,
+  type WorkBlock,
 } from "~/lib/timesheet";
 import { getTimesheetDetails, listWorkedShifts, saveTimesheetDetails, type TimesheetDetails } from "~/lib/timesheet.server";
 
@@ -93,6 +96,23 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 const digits = (v: string, max: number) => v.replace(/\D/g, "").slice(0, max);
+const isTime = (v: string) => /^\d{2}:\d{2}$/.test(v);
+const clock = (iso: string) => isoToZonedInput(iso).slice(11, 16);
+
+/** Shows `done` for two seconds after `run` succeeds, then goes back to idle. */
+function useFlash() {
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  async function flash(run: () => Promise<void>) {
+    try {
+      await run();
+      setState("done");
+    } catch {
+      setState("failed");
+    }
+    setTimeout(() => setState("idle"), 2000);
+  }
+  return [state, flash] as const;
+}
 
 function SheetLine({ label, value }: SheetField) {
   return (
@@ -111,7 +131,12 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
   const [name, setName] = useState(loaderData.name);
   const [bank, setBank] = useState<BankAccount>(noBank);
   const [detailsOpen, setDetailsOpen] = useState(!loaderData.name);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyState, flashCopy] = useFlash();
+  const [inboxState, flashInbox] = useFlash();
+  // Hand fixes before sending, keyed by each stretch's original start. They change the sheet, not the shifts.
+  const [times, setTimes] = useState<Record<string, { start: string; end: string }>>({});
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
   const savedName = useRef(loaderData.name);
   const fetcher = useFetcher();
 
@@ -123,8 +148,19 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
 
   // Typing a date on a keyboard passes through odd years on the way; a reversed range is read the right way round.
   const period = range.from <= range.to ? range : { from: range.to, to: range.from };
-  const sheet = buildSheet({ blocks, ...period, name, bank });
-  const empty = sheet.rows.length === 0;
+  const timesOf = (b: WorkBlock) => times[b.start] ?? { start: clock(b.start), end: clock(b.end) };
+  const fixed = blocks.map((b) => (times[b.start] ? retime(b, times[b.start].start, times[b.start].end) : b));
+  const sheet = buildSheet({ blocks: fixed, ...period, name, bank, skipped });
+  const empty = !sheet.rows.some((r) => r.included);
+  const edited = (day: string) => skipped.includes(day) || blocks.some((b) => b.day === day && times[b.start]);
+
+  function setTime(b: WorkBlock, which: "start" | "end", value: string) {
+    if (isTime(value)) setTimes((t) => ({ ...t, [b.start]: { ...timesOf(b), [which]: value } }));
+  }
+  function resetDay(day: string) {
+    setTimes((t) => Object.fromEntries(Object.entries(t).filter(([start]) => !blocks.some((b) => b.start === start && b.day === day))));
+    setSkipped((s) => s.filter((d) => d !== day));
+  }
 
   function editBank(change: Partial<BankAccount>) {
     const next = { ...bank, ...change };
@@ -137,10 +173,10 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
     fetcher.submit({ intent: "save", name, ...(withPeriod ? period : {}) }, { method: "post" });
   }
 
-  async function copy() {
+  function copy() {
     save(true);
     const text = sheetText(sheet);
-    try {
+    flashCopy(async () => {
       try {
         await navigator.clipboard.write([
           new ClipboardItem({ "text/plain": new Blob([text], { type: "text/plain" }), "text/html": new Blob([sheetHtml(sheet)], { type: "text/html" }) }),
@@ -148,11 +184,7 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
       } catch {
         await navigator.clipboard.writeText(text);
       }
-      setCopyState("copied");
-    } catch {
-      setCopyState("failed");
-    }
-    setTimeout(() => setCopyState("idle"), 2000);
+    });
   }
 
   function print() {
@@ -220,34 +252,74 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
           ))}
         </div>
         <div className="mt-4 font-semibold">Hours Breakdown:</div>
-        {empty ? (
+        {sheet.rows.length === 0 ? (
           <p className="mt-1 text-muted">no shifts</p>
         ) : (
-          <table className="mt-1 w-full border-collapse text-left">
+          <table className="mt-1 w-full table-fixed border-collapse text-left">
             <thead>
               <tr className="border-b border-line">
-                <th className="py-1 pr-3 font-semibold">Date</th>
+                <th className="w-32 py-1 pr-3 font-semibold">Date</th>
                 <th className="py-1 font-semibold">Hours Worked</th>
               </tr>
             </thead>
             <tbody>
               {sheet.rows.map((r) => (
-                <tr key={r.day} className="border-b border-faint align-top">
-                  <td className="whitespace-nowrap py-1.5 pr-3">{r.date}</td>
-                  <td className="py-1.5">
-                    {r.worked}
-                    <span className="block text-sm text-muted print:hidden">
-                      {r.events.map((e, i) => (
-                        <Fragment key={e.id}>
-                          {i > 0 && " · "}
-                          <Link to={`/events/${e.id}`} className="hover:underline">
-                            {e.title}
-                          </Link>
-                        </Fragment>
-                      ))}
-                    </span>
-                  </td>
-                </tr>
+                <Fragment key={r.day}>
+                  <tr className={`align-top ${editing === r.day ? "" : "border-b border-faint"} ${r.included ? "" : "text-muted print:hidden"}`}>
+                    <td className={`whitespace-nowrap py-1.5 pr-3 ${r.included ? "" : "line-through"}`}>{r.date}</td>
+                    <td className="py-1.5">
+                      <span className={r.included ? "" : "line-through"}>{r.worked}</span>
+                      <span className="flex items-baseline justify-between gap-2 text-sm text-muted print:hidden">
+                        <span>
+                          {r.events.map((e, i) => (
+                            <Fragment key={e.id}>
+                              {i > 0 && " · "}
+                              <Link to={`/events/${e.id}`} className="hover:underline">
+                                {e.title}
+                              </Link>
+                            </Fragment>
+                          ))}
+                          {edited(r.day) && " · edited"}
+                        </span>
+                        {editing !== r.day && (
+                          <button type="button" onClick={() => setEditing(r.day)} className="shrink-0 cursor-pointer underline">
+                            edit
+                          </button>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                  {editing === r.day && (
+                    <tr className="border-b border-faint print:hidden">
+                      <td colSpan={2} className="pb-3">
+                        <div className="flex flex-col gap-2">
+                          {blocks
+                            .filter((b) => b.day === r.day)
+                            .map((b) => (
+                              <div key={b.start} className="flex items-center gap-2">
+                                <input type="time" aria-label="start" value={timesOf(b).start} onChange={(e) => setTime(b, "start", e.target.value)} className="min-w-0 flex-1" />
+                                <span>–</span>
+                                <input type="time" aria-label="end" value={timesOf(b).end} onChange={(e) => setTime(b, "end", e.target.value)} className="min-w-0 flex-1" />
+                              </div>
+                            ))}
+                          <div className="flex items-center gap-2 text-sm">
+                            <Chip on={skipped.includes(r.day)} onClick={() => setSkipped((s) => (s.includes(r.day) ? s.filter((d) => d !== r.day) : [...s, r.day]))}>
+                              skip
+                            </Chip>
+                            {edited(r.day) && (
+                              <button type="button" onClick={() => resetDay(r.day)} className="cursor-pointer px-1 text-muted underline">
+                                reset
+                              </button>
+                            )}
+                            <button type="button" onClick={() => setEditing(null)} className="ml-auto cursor-pointer px-1 underline">
+                              done
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -259,13 +331,20 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      <div className="flex gap-3 print:hidden">
-        <Button type="button" onClick={copy} disabled={empty} className="flex-1">
-          {copyState === "copied" ? "copied ✓" : copyState === "failed" ? "couldn't copy" : "copy"}
-        </Button>
-        <Button type="button" variant="secondary" onClick={print} disabled={empty}>
-          print / pdf
-        </Button>
+      <div className="flex flex-col gap-3 print:hidden">
+        <div className="flex gap-3">
+          <Button type="button" onClick={print} disabled={empty} className="flex-1">
+            print / pdf
+          </Button>
+          <Button type="button" variant="secondary" onClick={copy} disabled={empty}>
+            {copyState === "done" ? "copied ✓" : copyState === "failed" ? "couldn't copy" : "copy"}
+          </Button>
+        </div>
+        <button type="button" onClick={() => flashInbox(() => navigator.clipboard.writeText(BILLS_INBOX))} className="cursor-pointer self-start text-muted hover:text-ink">
+          → <span className="underline">{BILLS_INBOX}</span>
+          {inboxState === "done" && " · copied ✓"}
+          {inboxState === "failed" && " · couldn't copy"}
+        </button>
       </div>
     </div>
   );

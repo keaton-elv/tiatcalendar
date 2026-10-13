@@ -1,5 +1,5 @@
 // Client-safe. Turns someone's shifts into the rows, totals and copyable text of a time sheet.
-import { dayKey, fmtRange, fmtSheetDay, fmtShortDate } from "./time";
+import { addDaysToKey, dayKey, fmtRange, fmtSheetDay, fmtShortDate, zonedInputToIso } from "./time";
 
 // Bank details never go to the server. They stay in this browser, per person so a shared device
 // doesn't mix them up, and are forgotten on sign-out.
@@ -53,27 +53,41 @@ export type WorkedShift = { eventId: string; title: string; start: string; end: 
 /** Continuous work: overlapping or back-to-back shifts merged into one stretch, so no hour is counted twice. */
 export type WorkBlock = { day: string; start: string; end: string; events: { id: string; title: string }[] };
 
-export function mergeShifts(shifts: WorkedShift[]): WorkBlock[] {
-  const blocks: WorkBlock[] = [];
-  const sorted = shifts.filter((s) => s.end > s.start).sort((a, b) => a.start.localeCompare(b.start));
-  for (const s of sorted) {
-    const last = blocks.at(-1);
-    if (last && s.start <= last.end) {
-      if (s.end > last.end) last.end = s.end;
-      last.events.push({ id: s.eventId, title: s.title });
+export function mergeBlocks(blocks: WorkBlock[]): WorkBlock[] {
+  const merged: WorkBlock[] = [];
+  for (const b of blocks.filter((b) => b.end > b.start).sort((a, b) => a.start.localeCompare(b.start))) {
+    const last = merged.at(-1);
+    if (last && b.start <= last.end) {
+      if (b.end > last.end) last.end = b.end;
+      last.events.push(...b.events);
     } else {
-      blocks.push({ day: dayKey(s.start), start: s.start, end: s.end, events: [{ id: s.eventId, title: s.title }] });
+      merged.push({ ...b, day: dayKey(b.start), events: [...b.events] });
     }
   }
-  return blocks;
+  return merged;
+}
+
+export const mergeShifts = (shifts: WorkedShift[]) =>
+  mergeBlocks(shifts.map((s) => ({ day: dayKey(s.start), start: s.start, end: s.end, events: [{ id: s.eventId, title: s.title }] })));
+
+/** A stretch with its times fixed by hand, as "HH:MM" on its own day; an end before the start runs past midnight. */
+export function retime(b: WorkBlock, start: string, end: string): WorkBlock {
+  return {
+    ...b,
+    start: zonedInputToIso(`${b.day}T${start}`),
+    end: zonedInputToIso(`${end < start ? addDaysToKey(b.day, 1) : b.day}T${end}`),
+  };
 }
 
 export type SheetField = { label: string; value: string };
-export type SheetRow = { day: string; date: string; hours: number; worked: string; events: WorkBlock["events"] };
+/** `included` is false for a day left off the sheet: skipped by hand, or edited down to no hours. */
+export type SheetRow = { day: string; date: string; hours: number; worked: string; events: WorkBlock["events"]; included: boolean };
 export type Sheet = { head: SheetField[]; rows: SheetRow[]; foot: SheetField[] };
 
 /** What the gallery pays per hour, for everyone. Change it here. */
 export const HOURLY_RATE = 22;
+/** Where time sheets go: Mercury turns emailed PDFs into bills. */
+export const BILLS_INBOX = "tiat@ap.mercury.com";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -84,24 +98,25 @@ export const fmtMoney = (n: number) => usd.format(n);
 export const fmtRate = (n: number) => fmtMoney(n).replace(/\.00$/, "");
 
 /** One row per day in [from, to] (inclusive day keys), laid out like the gallery's invoice template. */
-export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; bank: BankAccount }): Sheet {
-  const byDay = new Map<string, WorkBlock[]>();
-  for (const b of input.blocks) {
-    if (b.day >= input.from && b.day <= input.to) byDay.set(b.day, [...(byDay.get(b.day) ?? []), b]);
-  }
-  const rows = [...byDay].map(([day, blocks]) => {
+export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; bank: BankAccount; skipped?: string[] }): Sheet {
+  const inRange = input.blocks.filter((b) => b.day >= input.from && b.day <= input.to);
+  const merged = mergeBlocks(inRange); // hand edits can make stretches overlap
+  const days = [...new Set(inRange.map((b) => b.day))].sort();
+  const rows = days.map((day) => {
+    const blocks = merged.filter((b) => b.day === day);
     const minutes = blocks.reduce((sum, b) => sum + (Date.parse(b.end) - Date.parse(b.start)) / 60_000, 0);
     const hours = round2(minutes / 60);
     return {
       day,
       date: fmtSheetDay(day),
       hours,
-      worked: `${fmtHours(hours)} (${blocks.map((b) => fmtRange(b.start, b.end)).join(", ")})`,
-      events: blocks.flatMap((b) => b.events),
+      worked: blocks.length ? `${fmtHours(hours)} (${blocks.map((b) => fmtRange(b.start, b.end)).join(", ")})` : fmtHours(0),
+      events: inRange.filter((b) => b.day === day).flatMap((b) => b.events),
+      included: hours > 0 && !input.skipped?.includes(day),
     };
   });
   // Totals add up the rounded rows, so the sheet sums correctly on paper.
-  const totalHours = round2(rows.reduce((sum, r) => sum + r.hours, 0));
+  const totalHours = round2(rows.reduce((sum, r) => sum + (r.included ? r.hours : 0), 0));
   return {
     head: [
       { label: "Invoice Period", value: `${fmtShortDate(input.from)} – ${fmtShortDate(input.to)}` },
@@ -124,7 +139,7 @@ export function sheetText(sheet: Sheet): string {
   return [
     ...sheet.head.map(textLine),
     "Hours Breakdown:",
-    ...sheet.rows.map((r) => `${r.date}: ${r.worked}`),
+    ...sheet.rows.filter((r) => r.included).map((r) => `${r.date}: ${r.worked}`),
     "",
     ...sheet.foot.map(textLine),
   ].join("\n");
@@ -140,7 +155,7 @@ export function sheetHtml(sheet: Sheet): string {
     `<p>${sheet.head.map(htmlLine).join("<br>")}</p>`,
     "<p><strong>Hours Breakdown:</strong></p>",
     `<table style="border-collapse:collapse"><tr><th ${cell}>Date</th><th ${cell}>Hours Worked</th></tr>`,
-    ...sheet.rows.map((r) => `<tr><td ${cell}>${esc(r.date)}</td><td ${cell}>${esc(r.worked)}</td></tr>`),
+    ...sheet.rows.filter((r) => r.included).map((r) => `<tr><td ${cell}>${esc(r.date)}</td><td ${cell}>${esc(r.worked)}</td></tr>`),
     "</table>",
     `<p>${sheet.foot.map(htmlLine).join("<br>")}</p>`,
   ].join("");
