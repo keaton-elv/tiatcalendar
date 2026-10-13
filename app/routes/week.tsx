@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Link, useNavigate, useNavigation, useOutletContext } from "react-router";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Link, useLocation, useNavigate, useNavigation, useOutletContext } from "react-router";
 import type { Route } from "./+types/week";
 import { Notice, Pill } from "~/components/ui";
 import { listEvents, type EventWithStaff } from "~/lib/events.server";
@@ -49,16 +49,25 @@ export default function Week({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate();
   const navigation = useNavigation();
   const loadingMore = navigation.state === "loading" && navigation.location.pathname + navigation.location.search === more;
+  const idle = navigation.state === "idle";
+  const location = useLocation();
+  const here = location.pathname + location.search;
   const end = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+  useLayoutEffect(() => {
+    busy.current = !idle;
+  });
 
   // Load the next month before the end of the list scrolls into view, keeping the scroll position.
   // A fresh observer after each load also keeps going while the list is still too short to scroll.
+  // On a slow phone an observer from the previous list (week vs needs staff) can still report after you switch,
+  // so a report only counts while the address bar still shows this list and nothing else is loading.
   useEffect(() => {
     const el = end.current;
-    if (!el || days.length === 0) return;
+    if (!el || days.length === 0 || !idle) return;
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) return;
+        if (!entry.isIntersecting || busy.current || window.location.pathname + window.location.search !== here) return;
         io.disconnect();
         navigate(more, { replace: true, preventScrollReset: true });
       },
@@ -66,7 +75,7 @@ export default function Week({ loaderData }: Route.ComponentProps) {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [more, days.length, navigate]);
+  }, [more, here, days.length, idle, navigate]);
 
   return (
     <div>
