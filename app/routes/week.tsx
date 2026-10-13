@@ -6,8 +6,10 @@ import { listEvents, type EventWithStaff } from "~/lib/events.server";
 import { staffing } from "~/lib/staffing";
 import { addDays, dayKey, fmtDayHeading, fmtRange, todayKey } from "~/lib/time";
 
+const FIRST_DAYS = 14;
 const MAX_DAYS = 90;
-const STEP_DAYS = 14;
+/** After the first two weeks, more comes a month at a time: 30, 60, 90 days. */
+const moreDays = (days: number) => Math.min(MAX_DAYS, days < 30 ? 30 : days + 30);
 
 export function meta() {
   return [{ title: "staff.tiat" }];
@@ -17,7 +19,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const hidden = url.searchParams.get("hidden");
   const needsOnly = url.searchParams.get("needs") === "1";
-  const daysAhead = Math.min(MAX_DAYS, Math.max(7, Number(url.searchParams.get("days") ?? STEP_DAYS) || STEP_DAYS));
+  const daysAhead = Math.min(MAX_DAYS, Math.max(7, Number(url.searchParams.get("days") ?? FIRST_DAYS) || FIRST_DAYS));
 
   const now = new Date();
   const events = await listEvents(new Date(now.getTime() - 6 * 3_600_000).toISOString(), addDays(now, daysAhead).toISOString());
@@ -42,14 +44,14 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function Week({ loaderData }: Route.ComponentProps) {
   const me = useOutletContext<{ id: string }>();
   const { days, needsOnly, daysAhead, hiddenNotice } = loaderData;
-  const nextDays = Math.min(MAX_DAYS, daysAhead + STEP_DAYS);
+  const nextDays = moreDays(daysAhead);
   const more = `/?${needsOnly ? "needs=1&" : ""}days=${nextDays}`;
   const navigate = useNavigate();
   const navigation = useNavigation();
   const loadingMore = navigation.state === "loading" && navigation.location.pathname + navigation.location.search === more;
   const end = useRef<HTMLDivElement>(null);
 
-  // Load the next two weeks before the end of the list scrolls into view, keeping the scroll position.
+  // Load the next month before the end of the list scrolls into view, keeping the scroll position.
   // A fresh observer after each load also keeps going while the list is still too short to scroll.
   useEffect(() => {
     const el = end.current;
