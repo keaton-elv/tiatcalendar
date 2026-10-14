@@ -22,7 +22,7 @@ Live at https://tiat-staff.keatonelvins.workers.dev
   dates, fix any day's hours or add hours that weren't on the board, then save it
   as a PDF and email it to tiat@ap.mercury.com, where Mercury turns it into a bill.
   Fixes change the sheet, not the shifts, and are kept in the browser. The rate is $22/hour for everyone. Your name is remembered;
-  bank details (routing and account number) are only kept in the browser until
+  your address and bank details (routing and account number) are only kept in the browser until
   you sign out, never on the server.
 
 ## Run it locally
