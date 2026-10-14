@@ -9,12 +9,14 @@ import {
   addedBlock,
   bankLines,
   buildSheet,
+  loadAddress,
   loadBank,
   loadFixes,
   mergeShifts,
   noBank,
   noFixes,
   retime,
+  saveAddress,
   saveBank,
   saveFixes,
   sheetHtml,
@@ -155,6 +157,7 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
   const me = useOutletContext<{ id: string }>();
   const [range, setRange] = useState(loaderData.period);
   const [name, setName] = useState(loaderData.name);
+  const [address, setAddress] = useState("");
   const [bank, setBank] = useState<BankAccount>(noBank);
   const [detailsOpen, setDetailsOpen] = useState(!loaderData.name);
   const [copyState, flashCopy] = useFlash();
@@ -169,7 +172,9 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
   useEffect(() => {
     const saved = loadBank(me.id);
     if (saved) setBank(saved);
-    if (!saved || !bankLines(saved)) setDetailsOpen(true);
+    const savedAddress = loadAddress(me.id);
+    setAddress(savedAddress);
+    if (!saved || !bankLines(saved) || !savedAddress) setDetailsOpen(true);
     setFixes(loadFixes(me.id));
   }, [me.id]);
 
@@ -180,7 +185,7 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
     ...blocks.map((b) => (fixes.times[b.start] ? retime(b, fixes.times[b.start].start, fixes.times[b.start].end) : b)),
     ...fixes.added.map(addedBlock),
   ];
-  const sheet = buildSheet({ blocks: fixed, ...period, name, bank, skipped: fixes.skipped });
+  const sheet = buildSheet({ blocks: fixed, ...period, name, address, bank, skipped: fixes.skipped });
   const empty = !sheet.rows.some((r) => r.included);
   const edited = (day: string) => fixes.skipped.includes(day) || blocks.some((b) => b.day === day && fixes.times[b.start]);
   const addedOn = (day: string) => fixes.added.filter((a) => a.day === day);
@@ -217,6 +222,11 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
     const next = { ...bank, ...change };
     setBank(next);
     saveBank(me.id, next);
+  }
+
+  function editAddress(value: string) {
+    setAddress(value);
+    saveAddress(me.id, value);
   }
 
   function save(withPeriod: boolean) {
@@ -281,6 +291,9 @@ export default function Timesheet({ loaderData }: Route.ComponentProps) {
         <div className="mt-3 flex flex-col gap-3">
           <Field label="full name">
             <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== savedName.current && save(false)} maxLength={100} autoComplete="name" />
+          </Field>
+          <Field label="address">
+            <textarea value={address} onChange={(e) => editAddress(e.target.value)} rows={2} maxLength={200} autoComplete="off" />
           </Field>
           <Field label="routing number" hint={bank.routing.length === 9 && !validRouting(bank.routing) ? "check this number" : undefined}>
             <input value={bank.routing} onChange={(e) => editBank({ routing: digits(e.target.value, 9) })} inputMode="numeric" autoComplete="off" />

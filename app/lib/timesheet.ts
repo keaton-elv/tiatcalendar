@@ -6,6 +6,7 @@ import { addDaysToKey, dayKey, fmtRange, fmtSheetDay, fmtShortDate, zonedInputTo
 const STORAGE_PREFIX = "timesheet-";
 const paymentKey = (userId: string) => `${STORAGE_PREFIX}payment:${userId}`;
 const fixesKey = (userId: string) => `${STORAGE_PREFIX}fixes:${userId}`;
+const addressKey = (userId: string) => `${STORAGE_PREFIX}address:${userId}`;
 
 /** What Mercury needs to pay someone by ACH. The name on the account is the sheet's "Submitted by". */
 export type BankAccount = { routing: string; account: string; type: "checking" | "savings" };
@@ -40,6 +41,22 @@ export function saveBank(userId: string, bank: BankAccount) {
 export function bankLines(bank: BankAccount): string {
   if (!validRouting(bank.routing) || !validAccount(bank.account)) return "";
   return [`Routing number: ${bank.routing}`, `Account number: ${bank.account}`, `Account type: ${bank.type === "savings" ? "Savings" : "Checking"}`].join("\n");
+}
+
+/** Mercury wants the payee's mailing address on the bill. Kept in the browser like the bank details. */
+export function loadAddress(userId: string): string {
+  try {
+    return localStorage.getItem(addressKey(userId)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveAddress(userId: string, address: string) {
+  try {
+    if (address.trim()) localStorage.setItem(addressKey(userId), address);
+    else localStorage.removeItem(addressKey(userId));
+  } catch {}
 }
 
 /** Forgets every saved bank detail and sheet fix on this browser, whoever saved them. */
@@ -114,6 +131,8 @@ export const HOURLY_RATE = 22;
 /** Where time sheets go: Mercury turns emailed PDFs into bills. */
 export const BILLS_INBOX = "tiat@ap.mercury.com";
 
+/** Trimmed, with blank lines dropped. */
+const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -123,7 +142,7 @@ export const fmtMoney = (n: number) => usd.format(n);
 export const fmtRate = (n: number) => fmtMoney(n).replace(/\.00$/, "");
 
 /** One row per day in [from, to] (inclusive day keys), laid out like the gallery's invoice template. */
-export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; bank: BankAccount; skipped?: string[] }): Sheet {
+export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: string; name: string; address: string; bank: BankAccount; skipped?: string[] }): Sheet {
   const inRange = input.blocks.filter((b) => b.day >= input.from && b.day <= input.to);
   const merged = mergeBlocks(inRange); // hand edits can make stretches overlap
   const days = [...new Set(inRange.map((b) => b.day))].sort();
@@ -146,6 +165,7 @@ export function buildSheet(input: { blocks: WorkBlock[]; from: string; to: strin
     head: [
       { label: "Invoice Period", value: `${fmtShortDate(input.from)} – ${fmtShortDate(input.to)}` },
       { label: "Submitted by", value: input.name.trim() },
+      { label: "Address", value: lines(input.address) },
       { label: "Payment Information", value: bankLines(input.bank) },
     ],
     rows,
