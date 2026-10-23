@@ -23,9 +23,10 @@ how to change it well.
 ```
 app/routes/          week (index), event, event-new, event-edit, me, timesheet, login, logout,
                      auth-google, auth-callback, dev-login, ics-mine, ics-all, shift-ics
-app/routes/app-layout.tsx   auth gate, Luma refresh, marquee, bottom nav
+app/routes/app-layout.tsx   auth gate, Luma + open hours refresh, marquee, bottom nav
 app/lib/auth.server.ts      OAuth, sessions, allowlist, safeNext
 app/lib/luma.server.ts      ICS parser + sync (upserts only changed rows, re-applies hidden titles)
+app/lib/open-hours.server.ts  gallery open hours, kept on the board 90 days ahead (same upsert as Luma)
 app/lib/events.server.ts    events, assignments, hide/unhide queries
 app/lib/ics.server.ts       outbound calendar feeds
 app/lib/time.ts             UTC storage <-> America/Los_Angeles display
@@ -54,6 +55,10 @@ workers/app.ts              request wrapper (security headers, cross-site check)
 - **Luma is the source of truth for Luma events.** Only `needed`, `hidden` and
   assignments are ours; everything else gets overwritten by the next sync.
   Events gone from the feed become `cancelled`, never deleted.
+- **Open hours come from the schedule** in `app/lib/open-hours.server.ts`, not from
+  people. They are manual events with an `open-hours:<date>` `external_uid`; like Luma,
+  only `needed`, `hidden` and assignments are ours, they can't be edited or deleted,
+  and days that stop being open become `cancelled`. Change the hours there.
 - **Hidden events** disappear from the week, ticker and team feed, but stay on the
   Me page and personal feed of anyone already signed up.
 - **Bank details stay in the browser.** The time sheet keeps routing and account

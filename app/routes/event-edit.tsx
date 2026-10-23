@@ -4,6 +4,7 @@ import { EventForm } from "~/components/event-form";
 import { userContext } from "~/context";
 import { parseEventForm } from "~/lib/event-form.server";
 import { getEvent, updateManualEvent, updateSeriesFrom } from "~/lib/events.server";
+import { isOpenHours } from "~/lib/open-hours.server";
 import { isoToZonedInput } from "~/lib/time";
 
 export function meta() {
@@ -15,6 +16,7 @@ async function loadEditable(id: string, context: Route.LoaderArgs["context"]) {
   const event = await getEvent(id);
   if (!event) throw new Response("Not found", { status: 404 });
   if (event.source !== "manual") throw new Response("Luma events are edited on Luma", { status: 400 });
+  if (isOpenHours(event)) throw new Response("Open hours are set in app/lib/open-hours.server.ts", { status: 400 });
   if (user.role !== "admin" && event.created_by !== user.id) throw new Response("Forbidden", { status: 403 });
   return event;
 }
