@@ -4,17 +4,18 @@ import { userContext } from "~/context";
 import { loginRedirect } from "~/lib/auth.server";
 import { listEvents } from "~/lib/events.server";
 import { syncLumaIfStale } from "~/lib/luma.server";
+import { syncGalleryHoursIfStale } from "~/lib/gallery-hours.server";
 import { staffing } from "~/lib/staffing";
 import { addDays, dayKey, fmtDayHeading, fmtTime, todayKey } from "~/lib/time";
 
 const requireUser: Route.MiddlewareFunction = ({ request, context }) => {
   if (!context.get(userContext)) loginRedirect(request);
 };
-// Refresh Luma before any loader runs, so the marquee and the list agree.
-const freshLuma: Route.MiddlewareFunction = async () => {
-  await syncLumaIfStale();
+// Refresh Luma and the gallery hours before any loader runs, so the marquee and the list agree.
+const freshEvents: Route.MiddlewareFunction = async () => {
+  await Promise.all([syncLumaIfStale(), syncGalleryHoursIfStale()]);
 };
-export const middleware: Route.MiddlewareFunction[] = [requireUser, freshLuma];
+export const middleware: Route.MiddlewareFunction[] = [requireUser, freshEvents];
 
 // Scrolling the week loads more days by changing ?days=, which the marquee doesn't depend on.
 export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {

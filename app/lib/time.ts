@@ -109,6 +109,12 @@ export function addDaysToKey(key: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
+/** 0 (sunday) to 6 (saturday) for a YYYY-MM-DD day key. */
+export function weekdayOfKey(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
 /** "9/3/2026" for a YYYY-MM-DD day key. */
 export function fmtShortDate(key: string): string {
   const [y, m, d] = key.split("-").map(Number);

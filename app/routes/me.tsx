@@ -231,11 +231,11 @@ export default function Me({ loaderData, actionData }: Route.ComponentProps) {
           <SectionTitle>hidden</SectionTitle>
           <ul>
             {admin.hidden.map((h) => (
-              <li key={h.title} className="flex items-center justify-between gap-3 border-b border-faint py-2">
+              <li key={h.sampleId} className="flex items-center justify-between gap-3 border-b border-faint py-2">
                 <div className="min-w-0">
                   <div className="truncate text-xl font-medium">{h.title}</div>
                   <div className="text-sm text-muted">
-                    {h.count} upcoming
+                    {h.byTitle ? `all · ${h.count} upcoming` : fmtDateTime(h.start_at)}
                   </div>
                 </div>
                 <Form method="post">

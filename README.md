@@ -12,6 +12,9 @@ Live at https://tiat-staff.keatonelvins.workers.dev
 - Sign in with Google. Only emails on the team list can get in; admins add people
   from the Me page. Everyone picks their own display name.
 - Luma events sync every 10 minutes from the public feed. No Luma account needed.
+- Gallery hours (Thursday and Friday 2–6, Saturday 12–5) are on the board for the
+  next 30 days without anyone adding them. Admins hide a day the gallery is closed. To
+  change the hours, edit `app/lib/gallery-hours.server.ts`; upcoming days follow.
 - Every event needs at least one person. Admins can raise the number.
 - Sign up with optional arrive/leave times and a note. Overbooking is allowed.
 - Add events that are not on Luma (installs, private viewings, cleanup days).

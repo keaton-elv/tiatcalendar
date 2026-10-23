@@ -180,29 +180,42 @@ export async function hideEvent(event: Event, scope: "one" | "title", byUserId: 
   ]);
 }
 
-/** Unhide one event. If its title is on the hidden list, the whole title comes off the list. */
+/** Unhide one event. If its title is on the hidden list, the whole title comes off the list and all of them come back. */
 export async function unhideEvent(event: Event) {
   const ts = nowIso();
   const title = normTitle(event.title);
+  // The update runs before the delete so it can still see whether the title was on the list.
   await db().batch([
+    db()
+      .prepare(
+        `UPDATE events SET hidden = 0, updated_at = ?1
+         WHERE hidden = 1 AND (id = ?2 OR (lower(trim(title)) = ?3 AND EXISTS (SELECT 1 FROM hidden_titles WHERE title = ?3)))`,
+      )
+      .bind(ts, event.id, title),
     db().prepare("DELETE FROM hidden_titles WHERE title = ?1").bind(title),
-    db().prepare("UPDATE events SET hidden = 0, updated_at = ?1 WHERE hidden = 1 AND lower(trim(title)) = ?2").bind(ts, title),
   ]);
 }
 
-export type HiddenSummary = { title: string; count: number; byTitle: boolean; sampleId: string };
+export type HiddenSummary = { title: string; count: number; byTitle: boolean; sampleId: string; start_at: string };
 
-/** What is currently hidden, grouped by title, for the admin list. Only upcoming events are counted. */
+/**
+ * What is currently hidden, for the admin list: one row per title hidden as a whole, and one row
+ * per event hidden on its own. Only upcoming events are counted.
+ */
 export async function listHidden(): Promise<HiddenSummary[]> {
   const rows = await db()
     .prepare(
-      `SELECT e.title, COUNT(*) AS count, MIN(e.id) AS sampleId,
-              EXISTS (SELECT 1 FROM hidden_titles h WHERE h.title = lower(trim(e.title))) AS byTitle
+      `SELECT e.title, COUNT(*) AS count, 1 AS byTitle, MIN(e.id) AS sampleId, MIN(e.start_at) AS start_at
+       FROM events e JOIN hidden_titles h ON h.title = lower(trim(e.title))
+       WHERE e.hidden = 1 AND e.end_at >= ?1 GROUP BY h.title
+       UNION ALL
+       SELECT e.title, 1, 0, e.id, e.start_at
        FROM events e WHERE e.hidden = 1 AND e.end_at >= ?1
-       GROUP BY lower(trim(e.title)) ORDER BY e.title`,
+         AND NOT EXISTS (SELECT 1 FROM hidden_titles h WHERE h.title = lower(trim(e.title)))
+       ORDER BY start_at`,
     )
     .bind(nowIso())
-    .all<{ title: string; count: number; sampleId: string; byTitle: number }>();
+    .all<{ title: string; count: number; sampleId: string; byTitle: number; start_at: string }>();
   return rows.results.map((r) => ({ ...r, byTitle: r.byTitle === 1 }));
 }
 

@@ -5,6 +5,7 @@ import { AddToCalendar } from "~/components/add-to-calendar";
 import { Button, Field, Notice, Pill, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { claim, deleteManualEvent, deleteSeriesFrom, getEvent, hideEvent, setNeeded, unclaim, unhideEvent } from "~/lib/events.server";
+import { isGalleryHours } from "~/lib/gallery-hours.server";
 import { fmtDateTime, fmtRange, fmtTime, isoToZonedInput, shiftIso, zonedInputToIso } from "~/lib/time";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -18,7 +19,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     event,
     me: { id: user.id, isAdmin: user.role === "admin" },
-    canEdit: event.source === "manual" && (user.role === "admin" || event.created_by === user.id),
+    canEdit: event.source === "manual" && !isGalleryHours(event) && (user.role === "admin" || event.created_by === user.id),
   };
 }
 
@@ -31,7 +32,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   switch (intent) {
     case "claim": {
-      if (event.status !== "active") return { error: "this event was cancelled on luma" };
+      if (event.status !== "active") return { error: event.source === "luma" ? "this event was cancelled on luma" : "this event was cancelled" };
       if (event.hidden) return { error: "this event is hidden" };
       const start = String(form.get("start") ?? "");
       const end = String(form.get("end") ?? "");
@@ -78,7 +79,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return { ok: true };
     }
     case "delete": {
-      const allowed = event.source === "manual" && (user.role === "admin" || event.created_by === user.id);
+      const allowed = event.source === "manual" && !isGalleryHours(event) && (user.role === "admin" || event.created_by === user.id);
       if (!allowed) throw new Response("Forbidden", { status: 403 });
       if (form.get("scope") === "series") await deleteSeriesFrom(event);
       else await deleteManualEvent(event.id);
@@ -107,7 +108,7 @@ export default function EventPage({ loaderData, actionData }: Route.ComponentPro
         {(event.source === "manual" || event.status === "cancelled" || event.hidden === 1) && (
           <div className="mb-1 flex flex-wrap items-center gap-2">
             {event.source === "manual" && <span className="tag">not on luma</span>}
-            {event.status === "cancelled" && <span className="hl font-semibold">cancelled on luma</span>}
+            {event.status === "cancelled" && <span className="hl font-semibold">{event.source === "luma" ? "cancelled on luma" : "cancelled"}</span>}
             {event.hidden === 1 && <span className="tag">hidden</span>}
           </div>
         )}
