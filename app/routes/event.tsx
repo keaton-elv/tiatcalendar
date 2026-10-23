@@ -5,7 +5,7 @@ import { AddToCalendar } from "~/components/add-to-calendar";
 import { Button, Field, Notice, Pill, SectionTitle } from "~/components/ui";
 import { userContext } from "~/context";
 import { claim, deleteManualEvent, deleteSeriesFrom, getEvent, hideEvent, setNeeded, unclaim, unhideEvent } from "~/lib/events.server";
-import { isOpenHours } from "~/lib/open-hours.server";
+import { isGalleryHours } from "~/lib/gallery-hours.server";
 import { fmtDateTime, fmtRange, fmtTime, isoToZonedInput, shiftIso, zonedInputToIso } from "~/lib/time";
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -19,7 +19,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     event,
     me: { id: user.id, isAdmin: user.role === "admin" },
-    canEdit: event.source === "manual" && !isOpenHours(event) && (user.role === "admin" || event.created_by === user.id),
+    canEdit: event.source === "manual" && !isGalleryHours(event) && (user.role === "admin" || event.created_by === user.id),
   };
 }
 
@@ -79,7 +79,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return { ok: true };
     }
     case "delete": {
-      const allowed = event.source === "manual" && !isOpenHours(event) && (user.role === "admin" || event.created_by === user.id);
+      const allowed = event.source === "manual" && !isGalleryHours(event) && (user.role === "admin" || event.created_by === user.id);
       if (!allowed) throw new Response("Forbidden", { status: 403 });
       if (form.get("scope") === "series") await deleteSeriesFrom(event);
       else await deleteManualEvent(event.id);

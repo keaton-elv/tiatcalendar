@@ -4,16 +4,16 @@ import { userContext } from "~/context";
 import { loginRedirect } from "~/lib/auth.server";
 import { listEvents } from "~/lib/events.server";
 import { syncLumaIfStale } from "~/lib/luma.server";
-import { syncOpenHoursIfStale } from "~/lib/open-hours.server";
+import { syncGalleryHoursIfStale } from "~/lib/gallery-hours.server";
 import { staffing } from "~/lib/staffing";
 import { addDays, dayKey, fmtDayHeading, fmtTime, todayKey } from "~/lib/time";
 
 const requireUser: Route.MiddlewareFunction = ({ request, context }) => {
   if (!context.get(userContext)) loginRedirect(request);
 };
-// Refresh Luma and the open hours before any loader runs, so the marquee and the list agree.
+// Refresh Luma and the gallery hours before any loader runs, so the marquee and the list agree.
 const freshEvents: Route.MiddlewareFunction = async () => {
-  await Promise.all([syncLumaIfStale(), syncOpenHoursIfStale()]);
+  await Promise.all([syncLumaIfStale(), syncGalleryHoursIfStale()]);
 };
 export const middleware: Route.MiddlewareFunction[] = [requireUser, freshEvents];
 

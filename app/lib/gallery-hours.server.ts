@@ -1,37 +1,37 @@
 import { db, getMeta, newId, nowIso, setMeta, type Event } from "./db.server";
 import { addDaysToKey, todayKey, weekdayOfKey, zonedInputToIso } from "./time";
 
-// When the gallery is open, by weekday (0 = sunday). Every open day gets an "open hours" event on the board.
+// When the gallery is open, by weekday (0 = sunday). Every open day gets a "gallery hours" event on the board.
 // Like Luma, this is the source of truth: change the hours here and upcoming days follow; past days stay as they were.
-const OPEN_HOURS: Record<number, { start: string; end: string }> = {
+const GALLERY_HOURS: Record<number, { start: string; end: string }> = {
   4: { start: "14:00", end: "18:00" }, // thursday
   5: { start: "14:00", end: "18:00" }, // friday
   6: { start: "12:00", end: "17:00" }, // saturday
 };
-const TITLE = "open hours";
+const TITLE = "gallery hours";
 const LOCATION = "151 powell";
-const DAYS_AHEAD = 90;
-const UID = "open-hours:"; // + YYYY-MM-DD, so the unique external_uid keeps one event per day
+const DAYS_AHEAD = 30;
+const UID = "gallery-hours:"; // + YYYY-MM-DD, so the unique external_uid keeps one event per day
 
-/** Open hours come from the schedule above, so like Luma events they are not edited or deleted by hand. */
-export const isOpenHours = (event: Pick<Event, "external_uid">) => event.external_uid?.startsWith(UID) ?? false;
+/** Gallery hours come from the schedule above, so like Luma events they are not edited or deleted by hand. */
+export const isGalleryHours = (event: Pick<Event, "external_uid">) => event.external_uid?.startsWith(UID) ?? false;
 
 /** Runs the sync once a day, and again as soon as the schedule above changes. Errors are logged, never thrown. */
-export async function syncOpenHoursIfStale(): Promise<void> {
+export async function syncGalleryHoursIfStale(): Promise<void> {
   const today = todayKey();
-  const stamp = `${today} ${JSON.stringify([OPEN_HOURS, TITLE, LOCATION, DAYS_AHEAD])}`;
+  const stamp = `${today} ${JSON.stringify([GALLERY_HOURS, TITLE, LOCATION, DAYS_AHEAD])}`;
   try {
-    if ((await getMeta("open_hours_sync")) === stamp) return;
-    await syncOpenHours(today);
-    await setMeta("open_hours_sync", stamp);
+    if ((await getMeta("gallery_hours_sync")) === stamp) return;
+    await syncGalleryHours(today);
+    await setMeta("gallery_hours_sync", stamp);
   } catch (err) {
-    console.error("Open hours sync failed", err);
+    console.error("Gallery hours sync failed", err);
   }
 }
 
-async function syncOpenHours(today: string): Promise<void> {
+async function syncGalleryHours(today: string): Promise<void> {
   const ts = nowIso();
-  const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => addDaysToKey(today, i)).filter((key) => OPEN_HOURS[weekdayOfKey(key)]);
+  const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => addDaysToKey(today, i)).filter((key) => GALLERY_HOURS[weekdayOfKey(key)]);
 
   // Same upsert as the Luma sync: only new or changed days are written. `needed`, `hidden` and signups are ours.
   const stmt = db().prepare(
@@ -44,16 +44,17 @@ async function syncOpenHours(today: string): Promise<void> {
         OR end_at IS NOT excluded.end_at OR status IS NOT excluded.status`,
   );
   const batch = days.map((key) => {
-    const { start, end } = OPEN_HOURS[weekdayOfKey(key)];
+    const { start, end } = GALLERY_HOURS[weekdayOfKey(key)];
     return stmt.bind(newId(), UID + key, TITLE, LOCATION, zonedInputToIso(`${key}T${start}`), zonedInputToIso(`${key}T${end}`), ts);
   });
   for (let i = 0; i < batch.length; i += 50) await db().batch(batch.slice(i, i + 50));
 
-  // Days that are no longer open are cancelled rather than deleted, so nobody's signup vanishes silently.
+  // Days in that window that are no longer open are cancelled rather than deleted, so nobody's signup vanishes silently.
   const open = new Set(days.map((key) => UID + key));
+  const windowEnd = zonedInputToIso(`${addDaysToKey(today, DAYS_AHEAD + 1)}T00:00`);
   const upcoming = await db()
-    .prepare("SELECT id, external_uid FROM events WHERE external_uid LIKE ?1 AND status = 'active' AND start_at > ?2")
-    .bind(`${UID}%`, ts)
+    .prepare("SELECT id, external_uid FROM events WHERE external_uid LIKE ?1 AND status = 'active' AND start_at > ?2 AND start_at < ?3")
+    .bind(`${UID}%`, ts, windowEnd)
     .all<{ id: string; external_uid: string }>();
   const closed = upcoming.results.filter((r) => !open.has(r.external_uid));
   if (closed.length) {
@@ -61,7 +62,7 @@ async function syncOpenHours(today: string): Promise<void> {
     await db().batch(closed.map((r) => cancel.bind(ts, r.id)));
   }
 
-  // If an admin hid every "open hours", new days stay hidden too.
+  // If an admin hid every "gallery hours", new days stay hidden too.
   await db()
     .prepare("UPDATE events SET hidden = 1 WHERE external_uid LIKE ?1 AND hidden = 0 AND lower(trim(title)) IN (SELECT title FROM hidden_titles)")
     .bind(`${UID}%`)
